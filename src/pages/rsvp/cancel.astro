@@ -5,6 +5,8 @@ import Layout from "@/layouts/Layout.astro";
 import SlugLayout from "@/layouts/SlugLayout.astro";
 import SocialMetaTags from "@/layouts/components/SocialMetaTags.astro";
 
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
 const token = Astro.url.searchParams.get("token")?.trim() ?? "";
 ---
 
@@ -31,8 +33,7 @@ const token = Astro.url.searchParams.get("token")?.trim() ?? "";
                   Can't make it?
                 </h1>
                 <p class="font-subtext text-base mb-6">
-                  This takes you off the list for the event. You can always
-                  RSVP again from the event page.
+                  This cancels just this date. Any recurring RSVPs stay active.
                 </p>
                 <button
                   id="cancel-button"
@@ -79,18 +80,18 @@ const token = Astro.url.searchParams.get("token")?.trim() ?? "";
 </Layout>
 
 <script>
+  import { cancelDate } from "@/utilities/series";
+  import { forgetCancelledDate } from "@/utilities/rsvpStorage";
+
   const button = document.getElementById("cancel-button") as HTMLButtonElement | null;
 
   button?.addEventListener("click", async () => {
     button.disabled = true;
     button.textContent = "Cancelling...";
     try {
-      const res = await fetch("/api/rsvps/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: button.dataset.token }),
-      });
-      if (!res.ok) throw new Error();
+      const token = button.dataset.token!;
+      await cancelDate(token);
+      forgetCancelledDate(token);
       document.getElementById("cancel-confirm")?.classList.add("hidden");
       document.getElementById("cancel-success")?.classList.remove("hidden");
     } catch {

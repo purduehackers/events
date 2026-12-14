@@ -34,7 +34,13 @@ export const EVENT_CATEGORIES = [
 export type KnownEventCategory = (typeof EVENT_CATEGORIES)[number];
 export type EventCategory = KnownEventCategory | string;
 
+export interface EventSeries {
+  id: number;
+  name: string;
+}
+
 export interface EventType {
+    series?: EventSeries | number | null;
     id: string;
     name: string;
     slug: string;

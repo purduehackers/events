@@ -37,7 +37,7 @@ let res = await fetch(`${CMS_URL}/api/events?where[eventType][contains]=${cat?.t
 });
 const data: PayloadResponse<EventType> = await res.json();
 const event = data.docs[0];
-if (!event) {
+if (!event?.published) {
   // No matching event found: render the 404 page with a real 404 status
   // instead of a redirect (redirects get ISR-cached and index as 200s)
   return Astro.rewrite('/404');
@@ -210,7 +210,8 @@ outlookCalendarUrl.searchParams.set("body", eventPageUrl);
             ) : (
               <Rsvp
                 client:load
-                eventId={event.id}
+                eventId={String(event.id)}
+                series={event.series && typeof event.series === "object" ? { id: event.series.id, name: event.series.name } : null}
                 eventName={event.name}
                 start={event.start}
                 gcalUrl={googleCalendarUrl.toString()}

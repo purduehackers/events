@@ -1,65 +1,26 @@
 import { useEffect, useState } from "react";
+import type { EventSeries } from "@/types";
+import { requestSeries, cancelDate } from "@/utilities/series";
+import {
+  PROFILE_KEY, readJson, writeJson, readStoredRsvp, writeStoredRsvp, seriesKey,
+  type Profile, type StoredRsvp,
+} from "@/utilities/rsvpStorage";
 import Dialog from "./Dialog";
 import { StarIcon2 } from "./icons/Icons";
 
 interface RsvpProps {
   eventId: string;
   eventName: string;
+  series?: EventSeries | null;
   start: string;
   gcalUrl: string;
   outlookUrl: string;
   icsUrl: string;
   icsName: string;
-  walletUrl?: string;
+  walletUrl?: string | undefined;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// No accounts by design — the browser remembers instead (Luma-style returning
-// guest, minus the login). Profile prefills future forms; per-event records
-// keep the "you're going" state and the cancel credential.
-const PROFILE_KEY = "ph-rsvp-profile";
-const RSVPS_KEY = "ph-rsvps";
-
-interface Profile {
-  email: string;
-  name?: string;
-}
-interface StoredRsvp {
-  at: string;
-  cancelToken?: string;
-}
-
-function readJson<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // storage unavailable — the site still works, it just won't remember
-  }
-}
-
-function readStoredRsvp(eventId: string): StoredRsvp | null {
-  return readJson<Record<string, StoredRsvp>>(RSVPS_KEY)?.[eventId] ?? null;
-}
-
-function writeStoredRsvp(eventId: string, value: StoredRsvp | null) {
-  const all = readJson<Record<string, StoredRsvp>>(RSVPS_KEY) ?? {};
-  if (value) {
-    all[eventId] = value;
-  } else {
-    delete all[eventId];
-  }
-  writeJson(RSVPS_KEY, all);
-}
 
 // Lets the Attendees facepile track this island's optimistic count changes
 function announceCountChange(delta: number) {
@@ -90,6 +51,7 @@ const CAL_OPTION =
 export default function Rsvp({
   eventId,
   eventName,
+  series,
   start,
   gcalUrl,
   outlookUrl,
@@ -101,6 +63,8 @@ export default function Rsvp({
   const [name, setName] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [going, setGoing] = useState<StoredRsvp | null>(null);
+  const [seriesToken, setSeriesToken] = useState("");
+  const [checking, setChecking] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -115,8 +79,41 @@ export default function Rsvp({
       setEmail(savedProfile.email);
       setName(savedProfile.name ?? "");
     }
-    setGoing(readStoredRsvp(eventId));
-  }, [eventId]);
+    const saved = readStoredRsvp(eventId);
+    const current = saved?.email && saved.email !== savedProfile?.email ? null : saved;
+    setGoing(current);
+    if (!series || !savedProfile?.email) return;
+    const key = seriesKey(series.id, savedProfile.email);
+    const token = readJson<string>(key);
+    if (!token) return;
+
+    // Recheck the list on each visit. A date may have been published, skipped
+    // from another device, or withdrawn since the original signup.
+    let stale = false;
+    setChecking(true);
+    requestSeries(token, "status")
+      .then((result) => {
+        if (stale) return;
+        if (!result.active || result.seriesId !== series.id) {
+          writeJson(key, null);
+          setSeriesToken("");
+          return;
+        }
+        setSeriesToken(token);
+        const date = result.dates.find((item) => String(item.id) === eventId);
+        if (date) {
+          setGoing({ at: new Date().toISOString(), cancelToken: date.cancelToken });
+        } else if (current?.joinedSeries) {
+          setGoing(null);
+          writeStoredRsvp(eventId, null);
+        }
+      })
+      .catch(() => {
+        if (!stale) setMessage("Couldn't check recurring RSVPs. Refresh to try again.");
+      })
+      .finally(() => { if (!stale) setChecking(false); });
+    return () => { stale = true; };
+  }, [eventId, series]);
 
   const submitRsvp = async (submitEmail: string, submitName: string) => {
     if (!EMAIL_PATTERN.test(submitEmail.trim())) {
@@ -135,53 +132,37 @@ export default function Rsvp({
           email: submitEmail.trim(),
           name: submitName.trim() || undefined,
           event: eventId,
+          series: series?.id,
         }),
       });
 
-      const savedProfile: Profile = { email: submitEmail.trim(), name: submitName.trim() || undefined };
-
-      if (response.ok) {
-        let cancelToken: string | undefined;
-        try {
-          const data = await response.json();
-          if (typeof data?.doc?.cancelToken === "string") cancelToken = data.doc.cancelToken;
-        } catch {
-          // body shape is best-effort; the RSVP itself succeeded
-        }
-        const record: StoredRsvp = { at: new Date().toISOString(), cancelToken };
-        writeJson(PROFILE_KEY, savedProfile);
-        writeStoredRsvp(eventId, record);
-        setProfile(savedProfile);
-        setGoing(record);
-        setShowForm(false);
-        setMessage("");
-        setAnimateSwap(true);
-        announceCountChange(1);
-      } else {
-        // The CMS throws user-ready messages (e.g. the duplicate-RSVP error)
-        let errorText = "";
-        try {
-          const errorData = await response.json();
-          // Payload REST errors: { errors: [{ message }] }; proxies: { error }
-          const errMessage = errorData.error ?? errorData.errors?.[0]?.message;
-          if (typeof errMessage === "string") errorText = errMessage;
-        } catch {
-          // non-JSON error body
-        }
-        if (/already on the list/i.test(errorText)) {
-          // The server knows them even though this browser didn't — remember it
-          const record: StoredRsvp = { at: new Date().toISOString() };
-          writeJson(PROFILE_KEY, savedProfile);
-          writeStoredRsvp(eventId, record);
-          setProfile(savedProfile);
-          setGoing(record);
-          setShowForm(false);
-          setMessage("");
-          setAnimateSwap(true);
-        } else {
-          setMessage(errorText || "An error occurred. Please try again.");
-        }
+      const data = await response.json();
+      // A duplicate confirms the RSVP without disclosing any existing tokens.
+      if (!response.ok && !/already on the list/i.test(data.error ?? "")) {
+        setMessage(data.error || "An error occurred. Please try again.");
+        return;
       }
+
+      const savedProfile: Profile = { email: submitEmail.trim(), name: submitName.trim() };
+      const record: StoredRsvp = {
+        at: new Date().toISOString(),
+        email: savedProfile.email,
+        cancelToken: data.doc?.cancelToken,
+        joinedSeries: Boolean(data.doc?.seriesToken),
+      };
+      if (series) {
+        const key = seriesKey(series.id, savedProfile.email);
+        if (data.doc?.seriesToken) writeJson(key, data.doc.seriesToken);
+        setSeriesToken(data.doc?.seriesToken || readJson<string>(key) || "");
+      }
+      writeJson(PROFILE_KEY, savedProfile);
+      writeStoredRsvp(eventId, record);
+      setProfile(savedProfile);
+      setGoing(record);
+      setShowForm(false);
+      setMessage("");
+      setAnimateSwap(true);
+      if (response.ok) announceCountChange(1);
     } catch {
       setMessage("An error occurred. Please try again.");
     } finally {
@@ -194,15 +175,13 @@ export default function Rsvp({
     setIsBusy(true);
     setMessage("");
     try {
-      const res = await fetch("/api/rsvps/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: going.cancelToken }),
-      });
-      if (!res.ok) throw new Error();
+      await cancelDate(going.cancelToken);
       writeStoredRsvp(eventId, null);
       setGoing(null);
-      setMessage("You're off the list. Change of plans again? RSVP below.");
+      setMessage(seriesToken
+        ? "You skipped this date. Your other RSVPs are unchanged."
+        : "You're off the list. Change of plans again? RSVP below."
+      );
       setAnimateSwap(true);
       announceCountChange(-1);
     } catch {
@@ -245,8 +224,32 @@ export default function Rsvp({
     </div>
   );
 
+  const manageLink = seriesToken && (
+    <a
+      className="inline-block underline underline-offset-4 hover:text-yellow focus-visible:outline-yellow"
+      href={`/rsvp/series#${seriesToken}`}
+    >
+      Manage recurring RSVPs
+    </a>
+  );
+
+  const seriesNote = series && (
+    <div className="text-sm font-subtext leading-relaxed mb-4 border-l-2 border-yellow pl-3">
+      {seriesToken && !showForm ? (
+        <>Your {series.name} subscription is active. {manageLink}</>
+      ) : (
+        <>
+          This RSVP includes all future dates in the <strong>{series.name}</strong> series.
+          {" "}Skip a date or stop anytime.
+        </>
+      )}
+    </div>
+  );
+
   let content;
-  if (going) {
+  if (checking && !going) {
+    content = <p role="status" className="font-subtext text-sm">Checking your RSVPs…</p>;
+  } else if (going) {
     // After the yes, the panel's job flips from asking to anticipation:
     // countdown, next actions, and cancelling demoted to quiet prose.
     const countdown = startsInLabel(start);
@@ -276,10 +279,20 @@ export default function Rsvp({
         >
           {profile?.email ? `RSVP'd as ${profile.email}` : "You're on the list"}
         </p>
+        {series && seriesToken && (
+          <p className="mt-3 font-subtext text-sm leading-relaxed">
+            You're signed up for future dates in the {series.name} series.{" "}{manageLink}
+          </p>
+        )}
+        {series && !seriesToken && !checking && !going.joinedSeries && going.cancelToken && (
+          <p className="mt-3 font-subtext text-sm leading-relaxed">
+            Check your confirmation email to manage your RSVPs.
+          </p>
+        )}
         <div className={`mt-5 flex flex-wrap gap-2 ${swapClass}`} style={reveal(2)}>
           <Dialog
             title="Add to Calendar"
-            description="Your RSVP confirmation email includes a calendar invite (.ics). You can also add the event to your calendar manually below."
+            description="Choose a calendar for this date."
             trigger={
               <button type="button" className={GHOST_BUTTON}>
                 + Add to Calendar
@@ -313,7 +326,7 @@ export default function Rsvp({
             </a>
           )}
           <button type="button" onClick={inviteFriend} className={GHOST_BUTTON}>
-            ↗ Invite a friend
+            Invite a friend
           </button>
         </div>
         <p
@@ -326,15 +339,15 @@ export default function Rsvp({
               <button
                 type="button"
                 onClick={cancelRsvp}
-                disabled={isBusy}
+                disabled={isBusy || checking}
                 className="cursor-pointer underline underline-offset-4 hover:text-white transition-colors duration-150 disabled:opacity-60 focus-visible:outline-yellow"
               >
-                {isBusy ? "Cancelling..." : "Cancel your RSVP"}
+                {isBusy ? "Cancelling..." : seriesToken ? "Skip this date" : "Cancel your RSVP"}
               </button>
               .
             </>
           ) : (
-            <>Use the cancel link in your confirmation email.</>
+            <>Use the link in your confirmation email.</>
           )}
         </p>
         {statusMessage("text-left")}
@@ -345,11 +358,12 @@ export default function Rsvp({
     content = (
       <div className={swapClass}>
         {askHeading}
+        {seriesNote}
         <div className="flex flex-col gap-2">
           <button
             type="button"
             onClick={() => submitRsvp(profile.email, profile.name ?? "")}
-            disabled={isBusy}
+            disabled={isBusy || checking}
             className="cursor-pointer w-full text-white bg-purple-700 dark:bg-black font-pixel font-bold py-2 px-4 [overflow-wrap:anywhere] disabled:opacity-85 focus-visible:outline-yellow"
           >
             {isBusy ? "Submitting..." : `RSVP as ${profile.email}`}
@@ -372,6 +386,7 @@ export default function Rsvp({
     content = (
       <div className={swapClass}>
         {askHeading}
+        {seriesNote}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -381,11 +396,13 @@ export default function Rsvp({
         >
           <div className="w-full max-w-full flex flex-col gap-2 md:flex-row md:gap-4">
             <div className="w-full min-w-0 flex flex-col gap-1 md:flex-1">
-              <label className="font-subtext text-sm uppercase tracking-widest">
+              <label htmlFor="rsvp-email" className="font-subtext text-sm uppercase tracking-widest">
                 Email *
               </label>
               <input
+                id="rsvp-email"
                 type="email"
+                autoComplete="email"
                 placeholder="wack@hacker.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -394,10 +411,12 @@ export default function Rsvp({
               />
             </div>
             <div className="w-full min-w-0 flex flex-col gap-1 md:flex-1">
-              <label className="font-subtext text-sm uppercase tracking-widest">
+              <label htmlFor="rsvp-name" className="font-subtext text-sm uppercase tracking-widest">
                 Name / Title
               </label>
               <input
+                id="rsvp-name"
+                autoComplete="name"
                 type="text"
                 placeholder="Lord Wamuu"
                 value={name}
@@ -408,7 +427,7 @@ export default function Rsvp({
           </div>
           <button
             type="submit"
-            disabled={isBusy}
+            disabled={isBusy || checking}
             className="cursor-pointer text-white bg-purple-700 dark:bg-black font-pixel font-bold mt-2 py-2 px-4 disabled:opacity-85 focus-visible:outline-yellow"
           >
             {isBusy ? "Submitting..." : "RSVP"}

@@ -1,0 +1,20 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import SlugLayout from "@/layouts/SlugLayout.astro";
+import ManageSeries from "@/components/ManageSeries";
+---
+
+<Layout>
+  <Fragment slot="social">
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+  </Fragment>
+  <SlugLayout>
+    <div class="min-h-screen flex items-center justify-center px-4 py-24 bg-card-light dark:bg-black bg-grid [--grid-size:100px] [--grid-color:rgba(0,0,0,0.5)] dark:[--grid-color:rgba(255,255,255,0.5)]">
+      <div class="w-full max-w-xl bg-zinc-900 text-white border-2 border-black dark:border-zinc-700 p-6 sm:p-10">
+        <p class="text-yellow font-display uppercase text-sm mb-4">--recurring RSVPs--</p>
+        <ManageSeries client:load />
+      </div>
+    </div>
+  </SlugLayout>
+</Layout>
