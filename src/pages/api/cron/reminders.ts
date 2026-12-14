@@ -4,9 +4,9 @@ import type { APIRoute } from "astro";
 import { CMS_URL } from "@/utilities/constants";
 import { jsonResponse } from "@/utilities/cms";
 
-// Hourly Vercel cron. The CMS owns the whole reminder pipeline (finding due
-// events, composing the branded email, sending, and marking remindersSent) —
-// this route only authenticates the cron tick and triggers it.
+// Hourly Vercel cron for recurring RSVPs only. The CMS handles finding due
+// events, composing private reminders, sending, and marking remindersSent.
+// This route only authenticates the cron tick and triggers it.
 export const GET: APIRoute = async ({ request }) => {
     const cronSecret = process.env.CRON_SECRET;
     if (!cronSecret) {
@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     try {
-        const cmsRes = await fetch(`${CMS_URL}/api/events/send-reminders`, {
+        const cmsRes = await fetch(`${CMS_URL}/api/events/send-reminders?scope=series`, {
             method: "POST",
             headers: {
                 Authorization: `service-accounts API-Key ${import.meta.env.PAYLOAD_API_KEY}`,
