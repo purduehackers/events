@@ -2,6 +2,7 @@
 import GliderIcon from "@/components/icons/Glider.astro";
 import SunIcon from "@/components/icons/Sun.astro";
 import MoonIcon from "@/components/icons/Moon.astro";
+import AccountMenu from "@/components/AccountMenu";
 
 interface Props {
     variant?: "transparent" | "solid";
@@ -64,7 +65,8 @@ const learnMoreBg = variant === "solid" ? "bg-card-light" : "bg-white";
             </a>
         </div>
 
-        <div class="h-fit self-center justify-self-end">
+        <div class="h-fit self-center justify-self-end flex items-center gap-2 sm:gap-3">
+            <AccountMenu client:load />
             <div class="hover:animate-idle-icon">
                 <button type="button" id="theme-selector" class="p-0 cursor-pointer" aria-label="Toggle theme">
                     <span class="sr-only">

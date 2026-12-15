@@ -14,8 +14,8 @@ export default defineConfig({
       expiration: 60 * 60,
       bypassToken: process.env.ISR_REVALIDATION_TOKEN || "",
       // API routes set their own cache headers. Resolve Hack Night on every
-      // request and keep personal cancellation links out of the shared cache.
-      exclude: [/^\/api\/.+/, "/events/hack-night", "/rsvp/cancel"],
+      // request and keep personal/auth routes out of the shared cache.
+      exclude: [/^\/api\/.+/, "/events/hack-night", "/rsvp/cancel", "/my-events"],
     },
     // Serve image transforms from Vercel's edge optimizer instead of running
     // sharp inside our function. sizes must match OPTIMIZED_WIDTHS in

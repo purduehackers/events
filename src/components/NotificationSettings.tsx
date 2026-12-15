@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { weekly, type NotificationStatus } from "@/utilities/weekly";
 import { PROFILE_KEY, readJson, type Profile } from "@/utilities/rsvpStorage";
+import { fetchAuthState, type PublicUser } from "@/utilities/authClient";
 
 const action =
   "w-full bg-purple-700 hover:bg-purple-600 text-white font-pixel text-sm py-3 px-3 disabled:opacity-60 focus-visible:outline-yellow";
@@ -74,12 +75,15 @@ function Choice({
 }
 
 export default function NotificationSettings() {
-  const [view, setView] = useState<keyof typeof prompts>("request");
+  const [view, setView] = useState<keyof typeof prompts>("loading");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [prefs, setPrefs] = useState<NotificationStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [savedNotice, setSavedNotice] = useState("");
+  const [authConfigured, setAuthConfigured] = useState(false);
+  const [authUser, setAuthUser] = useState<PublicUser | null>(null);
   const missingInterest =
     prefs?.active && !prefs.useHistory && !prefs.workshops && !prefs.shows;
   const expired = () => {
@@ -91,36 +95,84 @@ export default function NotificationSettings() {
   };
   useEffect(() => {
     setEmail(readJson<Profile>(PROFILE_KEY)?.email ?? "");
-    const fragment = window.location.hash;
-    if (!fragment) return;
-    const match = /^#(settings|stop)\/([a-f0-9]{64})$/.exec(fragment);
-    if (!match?.[2]) return expired();
-    const key = match[2];
-    setToken(key);
-    if (match[1] === "stop") {
-      setView("stop");
-      return;
-    }
     let stale = false;
-    setView("loading");
-    weekly({ action: "status", token: key })
-      .then((status) => {
+
+    const loadAuth = () =>
+      fetchAuthState().then(async (state) => {
         if (stale) return;
-        if (!Array.isArray(status.series)) throw Error("unavailable");
-        setPrefs(status);
-        setView("preferences");
-      })
-      .catch(() => {
-        if (!stale) expired();
+        setAuthConfigured(state.configured);
+        setAuthUser(state.user);
+        if (state.user?.emailVerified) {
+          setView("loading");
+          try {
+            const res = await fetch("/api/me/notifications", {
+              credentials: "same-origin",
+            });
+            if (!res.ok) throw Error("unavailable");
+            const status = (await res.json()) as NotificationStatus;
+            if (stale) return;
+            setPrefs({
+              ...status,
+              series: Array.isArray(status.series) ? status.series : [],
+            });
+            setView("preferences");
+          } catch {
+            if (!stale) {
+              setError("Couldn’t load your notification settings. Please refresh.");
+              setView("request");
+            }
+          }
+        } else {
+          setView("request");
+        }
       });
+
+    const fragment = window.location.hash;
+    if (fragment) {
+      const match = /^#(settings|stop)\/([a-f0-9]{64})$/.exec(fragment);
+      if (!match?.[2]) {
+        expired();
+        return;
+      }
+      const key = match[2];
+      setToken(key);
+      if (match[1] === "stop") {
+        setView("stop");
+        return;
+      }
+      setView("loading");
+      weekly({ action: "status", token: key })
+        .then((status) => {
+          if (stale) return;
+          if (!Array.isArray(status.series)) throw Error("unavailable");
+          setPrefs(status);
+          setView("preferences");
+        })
+        .catch(() => {
+          if (!stale) expired();
+        });
+    } else {
+      void loadAuth();
+    }
+
+    const onAuthChanged = () => {
+      setAuthUser(null);
+      setPrefs(null);
+      setSavedNotice("");
+      setView("request");
+    };
+    window.addEventListener("ph:auth-changed", onAuthChanged);
+
     return () => {
       stale = true;
+      window.removeEventListener("ph:auth-changed", onAuthChanged);
     };
   }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    setSavedNotice("");
     setBusy(true);
     try {
       if (view === "request") {
@@ -131,11 +183,23 @@ export default function NotificationSettings() {
         setView("stopped");
       } else if (view === "preferences" && prefs) {
         const { series, ...options } = prefs;
+        const mutedSeries = series.filter((s) => s.muted).map((s) => s.id);
+        if (authUser && !token) {
+          const res = await fetch("/api/me/notifications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ ...options, mutedSeries }),
+          });
+          if (!res.ok) throw Error(res.status === 400 ? "invalid" : "unavailable");
+          setSavedNotice("Settings saved.");
+          return;
+        }
         await weekly({
           action: "settings",
           token,
           ...options,
-          mutedSeries: series.filter((s) => s.muted).map((s) => s.id),
+          mutedSeries,
         });
         setView("saved");
       }
@@ -146,7 +210,8 @@ export default function NotificationSettings() {
       if (
         err instanceof Error &&
         err.message === "invalid" &&
-        view !== "request"
+        view !== "request" &&
+        !(authUser && !token)
       )
         expired();
       else
@@ -193,6 +258,32 @@ export default function NotificationSettings() {
             The link expires in 24 hours. Requesting it won’t change any
             settings.
           </p>
+          {authConfigured && !authUser && (
+            <p className="mt-4 text-sm text-zinc-300">
+              Have a Purdue Hackers ID?{" "}
+              <a
+                href="/api/auth/login?next=/notifications"
+                className={secondary}
+              >
+                Sign in to manage directly
+              </a>
+            </p>
+          )}
+          {authUser?.emailVerified && prefs && (
+            <p className="mt-4">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setError("");
+                  setSavedNotice("");
+                  setView("preferences");
+                }}
+              >
+                Back to settings for {authUser.email}
+              </button>
+            </p>
+          )}
         </form>
       )}
       {view === "loading" && <p role="status">Loading your settings…</p>}
@@ -209,9 +300,10 @@ export default function NotificationSettings() {
       )}
       {view === "preferences" && prefs && (
         <form onSubmit={submit}>
-          <p className="text-sm text-zinc-300 mb-4">
-            Changing email settings keeps your RSVPs and recurring signups
-            intact.
+          <p className="text-sm text-zinc-300 mb-4 [overflow-wrap:anywhere]">
+            {authUser && !token
+              ? `Managing email settings for ${authUser.email}.`
+              : "Changing email settings keeps your RSVPs and recurring signups intact."}
           </p>
           <fieldset
             disabled={busy}
@@ -320,6 +412,26 @@ export default function NotificationSettings() {
           <button className={action} disabled={busy || missingInterest}>
             {busy ? "Saving…" : "Save settings"}
           </button>
+          {savedNotice && (
+            <p className="text-yellow mt-4 text-sm" role="status">
+              {savedNotice}
+            </p>
+          )}
+          {authUser && !token && (
+            <p className="mt-4">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setError("");
+                  setSavedNotice("");
+                  setView("request");
+                }}
+              >
+                Manage a different email
+              </button>
+            </p>
+          )}
         </form>
       )}
       {view === "stop" && (
