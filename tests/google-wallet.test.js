@@ -59,7 +59,7 @@ function decodeJwtAndVerify(token) {
 const SAMPLE_EVENT = {
   name: "Hack Night 7.13",
   slug: "7.13",
-  eventType: "Hack Night",
+  eventType: "hack-night",
   start: "2027-01-16T01:00:00.000Z",
   end: "2027-01-16T07:00:00.000Z",
   location_name: "HIVE (BHEE 270/280)",
@@ -105,7 +105,7 @@ test("returns 404 when CMS event is not found", async () => {
   expect(response.status).toBe(404);
 });
 
-test("returns 302 save link with wideLogo, classTemplateInfo, heroImage, and verified JWT", async () => {
+test("returns 302 save link with GenericClass + GenericObject and verified JWT", async () => {
   setTestWalletEnv();
   globalThis.fetch = async () => Response.json({ docs: [SAMPLE_EVENT] }, { status: 200 });
 
@@ -128,29 +128,11 @@ test("returns 302 save link with wideLogo, classTemplateInfo, heroImage, and ver
   expect(claims.aud).toBe("google");
   expect(claims.typ).toBe("savetowallet");
 
-  const [eventClass] = claims.payload.eventTicketClasses;
-  const [eventObject] = claims.payload.eventTicketObjects;
+  const [genericClass] = claims.payload.genericClasses;
+  const [genericObject] = claims.payload.genericObjects;
 
-  expect(eventClass.id).toBe("3388000000023179899.ph-event-v2-7.13");
-  expect(eventClass.issuerName).toBe("Purdue Hackers");
-  expect(eventClass.reviewStatus).toBe("UNDER_REVIEW");
-  expect(eventClass.eventName.defaultValue.value).toBe("Hack Night 7.13");
-  expect(eventClass.hexBackgroundColor).toBe("#fdd34a");
-  expect(eventClass.venue.name.defaultValue.value).toBe("HIVE (BHEE 270/280)");
-  expect(eventClass.dateTime).toEqual({
-    start: "2027-01-15T20:00:00-05:00",
-    end: "2027-01-16T02:00:00-05:00",
-  });
-  expect(eventClass.logo.sourceUri.uri).toBe(
-    "https://events.purduehackers.com/wallet-logo.png",
-  );
-  expect(eventClass.wideLogo.sourceUri.uri).toBe(
-    "https://events.purduehackers.com/wallet-wide-logo-black.png",
-  );
-  expect(eventClass.heroImage.sourceUri.uri).toBe(
-    "https://cms.purduehackers.com/media/hack-night-cover.png",
-  );
-  expect(eventClass.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos).toEqual([
+  expect(genericClass.id).toBe("3388000000023179899.ph-event-card-v1");
+  expect(genericClass.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos).toEqual([
     {
       twoItems: {
         startItem: {
@@ -173,16 +155,36 @@ test("returns 302 save link with wideLogo, classTemplateInfo, heroImage, and ver
     },
   ]);
 
-  expect(eventObject.id).toMatch(/^3388000000023179899\.ph-ticket-v2-7\.13-[0-9a-f]{8}$/);
-  expect(eventObject.classId).toBe("3388000000023179899.ph-event-v2-7.13");
-  expect(eventObject.state).toBe("ACTIVE");
-  expect(eventObject.ticketHolderName).toBe("Lord Wamuu");
-  expect(eventObject.ticketType.defaultValue.value).toBe("Hack Night");
-  expect(eventObject.barcode).toEqual({
+  expect(genericObject.id).toMatch(/^3388000000023179899\.ph-pass-7\.13-[0-9a-f]{8}$/);
+  expect(genericObject.classId).toBe("3388000000023179899.ph-event-card-v1");
+  expect(genericObject.state).toBe("ACTIVE");
+  expect(genericObject.hexBackgroundColor).toBe("#fdd34a");
+  expect(genericObject.cardTitle.defaultValue.value).toBe("Purdue Hackers");
+  expect(genericObject.header.defaultValue.value).toBe("Hack Night 7.13");
+  expect(genericObject.subheader.defaultValue.value).toBe("HIVE (BHEE 270/280)");
+  expect(genericObject.logo.sourceUri.uri).toBe(
+    "https://events.purduehackers.com/wallet-logo.png",
+  );
+  expect(genericObject.heroImage.sourceUri.uri).toBe(
+    "https://cms.purduehackers.com/media/hack-night-cover.png",
+  );
+  expect(genericObject.barcode).toEqual({
     type: "QR_CODE",
     value: "https://events.purduehackers.com/events/hack-night/7.13",
   });
-  expect(eventObject.textModulesData).toEqual([
+  expect(genericObject.linksModuleData.uris).toEqual([
+    {
+      uri: "https://events.purduehackers.com/events/hack-night/7.13",
+      description: "Event Page",
+      id: "event-page",
+    },
+    {
+      uri: "https://maps.app.goo.gl/gDXHC11FSE8Xk3ff9",
+      description: "Directions",
+      id: "directions",
+    },
+  ]);
+  expect(genericObject.textModulesData).toEqual([
     { id: "date", header: "DATE", body: "Fri, Jan 15, 2027" },
     { id: "time", header: "TIME", body: "8:00 PM – 2:00 AM ET" },
     { id: "guest", header: "GUEST", body: "Lord Wamuu" },
@@ -195,7 +197,7 @@ test("returns 302 save link with wideLogo, classTemplateInfo, heroImage, and ver
   ]);
 });
 
-test("uses branded fallback hero banner when event has no cover image", async () => {
+test("uses branded glider hero banner when event has no cover image", async () => {
   setTestWalletEnv();
   const eventWithoutCover = { ...SAMPLE_EVENT, images: [] };
   globalThis.fetch = async () =>
@@ -211,12 +213,12 @@ test("uses branded fallback hero banner when event has no cover image", async ()
     .slice("https://pay.google.com/gp/v/save/".length);
   const { claims } = decodeJwtAndVerify(token);
 
-  expect(claims.payload.eventTicketClasses[0].heroImage.sourceUri.uri).toBe(
+  expect(claims.payload.genericObjects[0].heroImage.sourceUri.uri).toBe(
     "https://events.purduehackers.com/wallet-hero-hack-night.png",
   );
 });
 
-test("omits localhost logo, wideLogo, and fallback hero on localhost origin", async () => {
+test("omits localhost logo and fallback hero on localhost origin", async () => {
   setTestWalletEnv();
   const eventWithoutCover = { ...SAMPLE_EVENT, images: [] };
   globalThis.fetch = async () =>
@@ -229,11 +231,13 @@ test("omits localhost logo, wideLogo, and fallback hero on localhost origin", as
     .slice("https://pay.google.com/gp/v/save/".length);
   const { claims } = decodeJwtAndVerify(token);
 
-  const [eventClass] = claims.payload.eventTicketClasses;
-  const [eventObject] = claims.payload.eventTicketObjects;
-  expect(eventClass.logo).toBeUndefined();
-  expect(eventClass.wideLogo).toBeUndefined();
-  expect(eventClass.heroImage).toBeUndefined();
-  expect(eventObject.ticketHolderName).toBeUndefined();
-  expect(eventObject.id).toBe("3388000000023179899.ph-ticket-v2-7.13");
+  const [genericObject] = claims.payload.genericObjects;
+  expect(genericObject.logo).toBeUndefined();
+  expect(genericObject.heroImage).toBeUndefined();
+  expect(genericObject.id).toBe("3388000000023179899.ph-pass-7.13");
+  expect(genericObject.textModulesData.find((m) => m.id === "guest")).toEqual({
+    id: "guest",
+    header: "HOST",
+    body: "Purdue Hackers",
+  });
 });

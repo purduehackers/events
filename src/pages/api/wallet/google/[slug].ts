@@ -71,14 +71,6 @@ export const GET: APIRoute = async ({ params, url }) => {
       url.hostname !== "localhost" &&
       url.hostname !== "127.0.0.1";
     const logoUrl = isPublicOrigin ? new URL("/wallet-logo.png", url.origin).toString() : null;
-    const wideLogoUrl = isPublicOrigin
-      ? new URL(
-          style.logoVariant === "black"
-            ? "/wallet-wide-logo-black.png"
-            : "/wallet-wide-logo-yellow.png",
-          url.origin,
-        ).toString()
-      : null;
     const fallbackHeroUrl = isPublicOrigin
       ? new URL(style.heroAsset, url.origin).toString()
       : null;
@@ -99,7 +91,6 @@ export const GET: APIRoute = async ({ params, url }) => {
         directionsUrl,
         coverUrl,
         logoUrl,
-        wideLogoUrl,
         fallbackHeroUrl,
       },
       ...(guest ? { guest } : {}),

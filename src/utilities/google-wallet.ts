@@ -6,7 +6,6 @@ const EVENT_TZ = "America/Indiana/Indianapolis";
 
 export interface GooglePassStyle {
   bg: string;
-  logoVariant: "black" | "yellow";
   heroAsset: string;
   label: string;
 }
@@ -15,25 +14,21 @@ export interface GooglePassStyle {
 export const GOOGLE_PASS_STYLES: Record<string, GooglePassStyle> = {
   "hack-night": {
     bg: "#fdd34a",
-    logoVariant: "black",
     heroAsset: "/wallet-hero-hack-night.png",
     label: "Hack Night",
   },
   workshop: {
     bg: "#efb9ff",
-    logoVariant: "black",
     heroAsset: "/wallet-hero-workshop.png",
     label: "Workshop",
   },
   show: {
     bg: "#ffa600",
-    logoVariant: "black",
     heroAsset: "/wallet-hero-show.png",
     label: "Show",
   },
   default: {
     bg: "#7d3bff",
-    logoVariant: "yellow",
     heroAsset: "/wallet-hero-default.png",
     label: "Purdue Hackers",
   },
@@ -59,7 +54,6 @@ export interface GoogleWalletPassInput {
     directionsUrl?: string | null;
     coverUrl?: string | null;
     logoUrl?: string | null;
-    wideLogoUrl?: string | null;
     fallbackHeroUrl?: string | null;
   };
   guest?: string;
@@ -112,25 +106,27 @@ export function signGoogleWalletJwt(
 }
 
 /**
- * Builds a signed "Add to Google Wallet" save URL with inline EventTicketClass and EventTicketObject.
+ * Builds a signed "Add to Google Wallet" save URL using GenericClass + GenericObject
+ * so the pass renders as a floating rounded card with a flush hero banner.
  */
 export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
   const { issuerId, serviceAccountEmail, privateKey, event, guest } = input;
   const safeSlug = event.slug.replace(/[^a-zA-Z0-9._-]/g, "-") || "event";
-  const classId = `${issuerId}.ph-event-v2-${safeSlug}`;
+  const classId = `${issuerId}.ph-event-card-v1`;
   const objectId = guest
-    ? `${issuerId}.ph-ticket-v2-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
-    : `${issuerId}.ph-ticket-v2-${safeSlug}`;
+    ? `${issuerId}.ph-pass-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
+    : `${issuerId}.ph-pass-${safeSlug}`;
 
-  const style = GOOGLE_PASS_STYLES[event.category] ?? GOOGLE_PASS_STYLES.default!;
-  const eventTypeLabel = event.eventType?.trim() || style.label;
+  const knownStyle = GOOGLE_PASS_STYLES[event.category];
+  const style = knownStyle ?? GOOGLE_PASS_STYLES.default!;
+  const eventTypeLabel = knownStyle
+    ? knownStyle.label
+    : event.eventType?.trim() || style.label;
 
   const startIso = new Date(event.start).toISOString();
   const expirationIso = new Date(event.end.getTime() + 24 * 60 * 60 * 1000).toISOString();
   const startTz = new TZDate(new Date(event.start), EVENT_TZ);
   const endTz = new TZDate(event.end, EVENT_TZ);
-  const localStart = format(startTz, "yyyy-MM-dd'T'HH:mm:ssXXX");
-  const localEnd = format(endTz, "yyyy-MM-dd'T'HH:mm:ssXXX");
   const dateLabel = format(startTz, "EEE, MMM d, yyyy");
   const timeLabel = `${format(startTz, "h:mm a")} – ${format(endTz, "h:mm a")} ET`;
 
@@ -147,22 +143,8 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
       : []),
   ];
 
-  const eventTicketClass: Record<string, unknown> = {
+  const genericClass: Record<string, unknown> = {
     id: classId,
-    issuerName: "Purdue Hackers",
-    reviewStatus: "UNDER_REVIEW",
-    eventName: {
-      defaultValue: {
-        language: "en-US",
-        value: event.name,
-      },
-    },
-    hexBackgroundColor: style.bg,
-    dateTime: {
-      start: localStart,
-      end: localEnd,
-    },
-    linksModuleData: { uris },
     classTemplateInfo: {
       cardTemplateOverride: {
         cardRowTemplateInfos: [
@@ -197,20 +179,39 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
         ],
       },
     },
-    ...(isPublicHttpsUrl(event.logoUrl)
+  };
+
+  const genericObject: Record<string, unknown> = {
+    id: objectId,
+    classId,
+    state: "ACTIVE",
+    hexBackgroundColor: style.bg,
+    cardTitle: {
+      defaultValue: {
+        language: "en-US",
+        value: "Purdue Hackers",
+      },
+    },
+    header: {
+      defaultValue: {
+        language: "en-US",
+        value: event.name,
+      },
+    },
+    ...(event.locationName
       ? {
-          logo: {
-            sourceUri: { uri: event.logoUrl },
-            contentDescription: {
-              defaultValue: { language: "en-US", value: "Purdue Hackers" },
+          subheader: {
+            defaultValue: {
+              language: "en-US",
+              value: event.locationName,
             },
           },
         }
       : {}),
-    ...(isPublicHttpsUrl(event.wideLogoUrl)
+    ...(isPublicHttpsUrl(event.logoUrl)
       ? {
-          wideLogo: {
-            sourceUri: { uri: event.wideLogoUrl },
+          logo: {
+            sourceUri: { uri: event.logoUrl },
             contentDescription: {
               defaultValue: { language: "en-US", value: "Purdue Hackers" },
             },
@@ -227,27 +228,6 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
           },
         }
       : {}),
-    ...(event.locationName
-      ? {
-          venue: {
-            name: { defaultValue: { language: "en-US", value: event.locationName } },
-            address: { defaultValue: { language: "en-US", value: event.locationName } },
-          },
-        }
-      : {}),
-  };
-
-  const eventTicketObject: Record<string, unknown> = {
-    id: objectId,
-    classId,
-    state: "ACTIVE",
-    ticketType: {
-      defaultValue: {
-        language: "en-US",
-        value: eventTypeLabel,
-      },
-    },
-    ...(guest ? { ticketHolderName: guest } : {}),
     barcode: {
       type: "QR_CODE",
       value: event.eventUrl,
@@ -256,6 +236,7 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
       start: { date: startIso },
       end: { date: expirationIso },
     },
+    linksModuleData: { uris },
     textModulesData: [
       { id: "date", header: "DATE", body: dateLabel },
       { id: "time", header: "TIME", body: timeLabel },
@@ -275,8 +256,8 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
     typ: "savetowallet",
     iat: Math.floor(Date.now() / 1000),
     payload: {
-      eventTicketClasses: [eventTicketClass],
-      eventTicketObjects: [eventTicketObject],
+      genericClasses: [genericClass],
+      genericObjects: [genericObject],
     },
   };
 
