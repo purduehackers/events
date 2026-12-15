@@ -2,8 +2,16 @@ import { useEffect, useState } from "react";
 import type { EventSeries } from "@/types";
 import { requestSeries, cancelDate } from "@/utilities/series";
 import {
-  PROFILE_KEY, readJson, writeJson, readStoredRsvp, writeStoredRsvp, seriesKey,
-  type Profile, type StoredRsvp,
+  PROFILE_KEY,
+  readJson,
+  writeJson,
+  readSavedEmails,
+  rememberEmail,
+  readStoredRsvp,
+  writeStoredRsvp,
+  seriesKey,
+  type Profile,
+  type StoredRsvp,
 } from "@/utilities/rsvpStorage";
 import { weekly } from "@/utilities/weekly";
 import { fetchAuthState, type PublicUser } from "@/utilities/authClient";
@@ -65,6 +73,7 @@ export default function Rsvp({
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [savedEmails, setSavedEmails] = useState<string[]>([]);
   const [going, setGoing] = useState<StoredRsvp | null>(null);
   const [seriesToken, setSeriesToken] = useState("");
   const [checking, setChecking] = useState(false);
@@ -85,6 +94,7 @@ export default function Rsvp({
     let stale = false;
 
     const savedProfile = readJson<Profile>(PROFILE_KEY);
+    setSavedEmails(readSavedEmails());
     if (savedProfile?.email) {
       setProfile(savedProfile);
       setEmail(savedProfile.email);
@@ -99,13 +109,18 @@ export default function Rsvp({
       setAuthConfigured(state.configured);
       setAuthUser(state.user);
       if (state.user) {
-        const idProfile: Profile = {
-          email: state.user.email,
-          name: state.user.name,
-        };
-        setProfile(idProfile);
-        setEmail(state.user.email);
-        setName(state.user.name);
+        const resolvedProfile: Profile = savedProfile?.email
+          ? {
+              email: savedProfile.email,
+              name: savedProfile.name || state.user.name,
+            }
+          : {
+              email: state.user.email,
+              name: state.user.name,
+            };
+        setProfile(resolvedProfile);
+        setEmail(resolvedProfile.email);
+        setName(resolvedProfile.name ?? "");
         if (state.user.emailVerified) {
           try {
             const res = await fetch(`/api/me/rsvps?event=${encodeURIComponent(eventId)}`, {
@@ -139,6 +154,10 @@ export default function Rsvp({
       setAuthUser(null);
       setServerRsvpId(null);
       setServerCanCancel(false);
+      const localProfile = readJson<Profile>(PROFILE_KEY);
+      setProfile(localProfile?.email ? localProfile : null);
+      setEmail(localProfile?.email ?? "");
+      setName(localProfile?.name ?? "");
     };
     window.addEventListener("ph:auth-changed", onAuthChanged);
 
@@ -228,6 +247,7 @@ export default function Rsvp({
         setSeriesToken(data.doc?.seriesToken || readJson<string>(key) || "");
       }
       writeJson(PROFILE_KEY, savedProfile);
+      setSavedEmails(rememberEmail(savedProfile.email));
       writeStoredRsvp(eventId, record);
       setProfile(savedProfile);
       setGoing(record);
@@ -460,11 +480,71 @@ export default function Rsvp({
     );
   } else if (profile && !showForm) {
     // Returning guest (or signed-in Purdue Hackers ID), not yet going: one click does it
+    const emailOptions: { email: string; label: string }[] = [];
+    if (authUser) {
+      const seen = new Set<string>();
+      const addOption = (addr: string, label: string) => {
+        const lower = addr.toLowerCase();
+        if (seen.has(lower)) return;
+        seen.add(lower);
+        emailOptions.push({ email: addr, label });
+      };
+      addOption(authUser.email, `${authUser.email} (Purdue Hackers ID)`);
+      for (const addr of savedEmails) {
+        addOption(addr, `${addr} (Saved on this device)`);
+      }
+      if (profile.email) {
+        addOption(profile.email, `${profile.email} (Saved on this device)`);
+      }
+    }
+
     content = (
       <div className={swapClass}>
         {askHeading}
         {seriesNote}
         <div className="flex flex-col gap-2">
+          {authUser && (
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="rsvp-email-select"
+                className="font-subtext text-xs uppercase tracking-widest text-white/80"
+              >
+                RSVP Email
+              </label>
+              <select
+                id="rsvp-email-select"
+                aria-label="Email for RSVP"
+                value={profile.email}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (next === "__other__") {
+                    setEmail("");
+                    setAlerts(false);
+                    setShowForm(true);
+                    setAnimateSwap(true);
+                    return;
+                  }
+                  setProfile((prev) => ({
+                    email: next,
+                    name: prev?.name || authUser.name,
+                  }));
+                  setEmail(next);
+                  setSeriesToken(
+                    series ? readJson<string>(seriesKey(series.id, next)) || "" : "",
+                  );
+                }}
+                disabled={isBusy || checking}
+                className="w-full min-w-0 bg-zinc-900 dark:bg-black text-white border-1 border-zinc-700 dark:border-white p-2 font-subtext text-sm focus-visible:outline-yellow"
+              >
+                {emailOptions.map((opt) => (
+                  <option key={opt.email} value={opt.email}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="__other__">Use a different email…</option>
+              </select>
+            </div>
+          )}
           {weeklyChoice}
           <button
             type="button"
@@ -472,19 +552,31 @@ export default function Rsvp({
             disabled={isBusy || checking}
             className="cursor-pointer w-full text-white bg-purple-700 dark:bg-black font-pixel font-bold py-2 px-4 [overflow-wrap:anywhere] disabled:opacity-85 focus-visible:outline-yellow"
           >
-            {isBusy ? "Submitting..." : `RSVP as ${profile.name || profile.email}`}
+            {isBusy ? "Submitting..." : `RSVP as ${profile.email}`}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAlerts(false);
-              setShowForm(true);
-              setAnimateSwap(true);
-            }}
-            className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 text-center focus-visible:outline-yellow"
-          >
-            not you? use a different email →
-          </button>
+          {!authUser && (
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAlerts(false);
+                  setShowForm(true);
+                  setAnimateSwap(true);
+                }}
+                className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 focus-visible:outline-yellow"
+              >
+                not you? use a different email →
+              </button>
+              {authConfigured && (
+                <a
+                  href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
+                  className="font-subtext text-xs text-yellow underline underline-offset-4 hover:text-white transition-colors duration-150 focus-visible:outline-yellow"
+                >
+                  Sign in with Purdue Hackers ID
+                </a>
+              )}
+            </div>
+          )}
         </div>
         {statusMessage("text-center")}
       </div>
@@ -541,15 +633,12 @@ export default function Rsvp({
             {isBusy ? "Submitting..." : "RSVP"}
           </button>
           {authConfigured && !authUser && (
-            <p className="font-subtext text-xs text-white/75 text-center">
-              Have a Purdue Hackers ID?{" "}
-              <a
-                href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
-                className="underline underline-offset-4 hover:text-yellow transition-colors duration-150 focus-visible:outline-yellow"
-              >
-                Sign in to auto-fill
-              </a>
-            </p>
+            <a
+              href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
+              className="w-full text-center font-pixel uppercase text-sm text-white border-1 border-white/40 hover:border-white py-2 px-4 transition-colors duration-150 focus-visible:outline-yellow"
+            >
+              Sign in with Purdue Hackers ID
+            </a>
           )}
           {statusMessage("text-center")}
         </form>

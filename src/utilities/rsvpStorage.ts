@@ -1,5 +1,7 @@
 export const PROFILE_KEY = "ph-rsvp-profile";
+export const SAVED_EMAILS_KEY = "ph-rsvp-emails";
 const RSVPS_KEY = "ph-rsvps";
+const MAX_SAVED_EMAILS = 10;
 
 export interface Profile {
   email: string;
@@ -10,6 +12,37 @@ export interface StoredRsvp {
   email?: string;
   joinedSeries?: boolean;
   cancelToken?: string;
+}
+
+function dedupeEmails(emails: unknown[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of emails) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    out.push(trimmed);
+    if (out.length >= MAX_SAVED_EMAILS) break;
+  }
+  return out;
+}
+
+export function readSavedEmails(): string[] {
+  const stored = readJson<unknown[]>(SAVED_EMAILS_KEY);
+  const profileEmail = readJson<Profile>(PROFILE_KEY)?.email;
+  return dedupeEmails([
+    ...(Array.isArray(stored) ? stored : []),
+    ...(profileEmail ? [profileEmail] : []),
+  ]);
+}
+
+export function rememberEmail(email: string): string[] {
+  const next = dedupeEmails([email, ...readSavedEmails()]);
+  writeJson(SAVED_EMAILS_KEY, next);
+  return next;
 }
 
 export function readJson<T>(key: string): T | null {

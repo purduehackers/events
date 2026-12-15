@@ -22,8 +22,15 @@ import {
   GET as myNotificationsGet,
   POST as myNotificationsPost,
 } from "../src/pages/api/me/notifications";
+import {
+  PROFILE_KEY,
+  SAVED_EMAILS_KEY,
+  readSavedEmails,
+  rememberEmail,
+} from "../src/utilities/rsvpStorage";
 
 const originalFetch = globalThis.fetch;
+const originalLocalStorage = globalThis.localStorage;
 const originalEnv = {
   PH_ID_CLIENT_ID: process.env.PH_ID_CLIENT_ID,
   PH_ID_CLIENT_SECRET: process.env.PH_ID_CLIENT_SECRET,
@@ -60,6 +67,8 @@ function makeSessionCookie(overrides = {}) {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalLocalStorage === undefined) delete globalThis.localStorage;
+  else globalThis.localStorage = originalLocalStorage;
   restoreEnv();
 });
 
@@ -80,7 +89,8 @@ test("signPayload and verifyPayload reject tampered and expired tokens", () => {
   );
   expect(verifyPayload(valid, secret)?.sub).toBe("u1");
 
-  const tampered = valid.slice(0, -1) + (valid.endsWith("A") ? "B" : "A");
+  const [body, sig] = valid.split(".");
+  const tampered = `${body}.${sig.startsWith("A") ? "B" : "A"}${sig.slice(1)}`;
   expect(verifyPayload(tampered, secret)).toBeNull();
   expect(verifyPayload(valid, "wrong-secret")).toBeNull();
 
@@ -511,4 +521,32 @@ test("POST /api/me/notifications requires verified auth, validates payload, and 
       },
     ],
   ]);
+});
+
+test("readSavedEmails and rememberEmail seed from PROFILE_KEY and deduplicate case-insensitively", () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+
+  store.set(PROFILE_KEY, JSON.stringify({ email: "Guest@purdue.edu", name: "Guest" }));
+  expect(readSavedEmails()).toEqual(["Guest@purdue.edu"]);
+
+  expect(rememberEmail("second@purduehackers.com")).toEqual([
+    "second@purduehackers.com",
+    "Guest@purdue.edu",
+  ]);
+  expect(rememberEmail("  guest@purdue.edu  ")).toEqual([
+    "guest@purdue.edu",
+    "second@purduehackers.com",
+  ]);
+  expect(JSON.parse(store.get(SAVED_EMAILS_KEY))).toEqual([
+    "guest@purdue.edu",
+    "second@purduehackers.com",
+  ]);
+  expect(JSON.parse(store.get(PROFILE_KEY))).toEqual({
+    email: "Guest@purdue.edu",
+    name: "Guest",
+  });
 });
