@@ -155,7 +155,7 @@ test("returns 302 save link with GenericClass + GenericObject and verified JWT",
     },
   ]);
 
-  expect(genericObject.id).toMatch(/^3388000000023179899\.ph-pass-v3-7\.13-[0-9a-f]{8}$/);
+  expect(genericObject.id).toMatch(/^3388000000023179899\.ph-pass-v4-7\.13-[0-9a-f]{8}$/);
   expect(genericObject.classId).toBe("3388000000023179899.ph-event-card-v1");
   expect(genericObject.state).toBe("ACTIVE");
   expect(genericObject.hexBackgroundColor).toBe("#0a0a0a");
@@ -215,7 +215,7 @@ test("uses branded glider hero banner when event has no cover image", async () =
   const { claims } = decodeJwtAndVerify(token);
 
   expect(claims.payload.genericObjects[0].heroImage.sourceUri.uri).toBe(
-    "https://events.purduehackers.com/wallet-hero-hack-night.png?v=2",
+    "https://events.purduehackers.com/wallet-hero-hack-night.png?v=3",
   );
 });
 
@@ -235,7 +235,7 @@ test("omits localhost logo and fallback hero on localhost origin", async () => {
   const [genericObject] = claims.payload.genericObjects;
   expect(genericObject.logo).toBeUndefined();
   expect(genericObject.heroImage).toBeUndefined();
-  expect(genericObject.id).toBe("3388000000023179899.ph-pass-v3-7.13");
+  expect(genericObject.id).toBe("3388000000023179899.ph-pass-v4-7.13");
   expect(genericObject.textModulesData.find((m) => m.id === "guest")).toEqual({
     id: "guest",
     header: "HOST",

@@ -12,19 +12,19 @@ export interface GooglePassStyle {
 // Category labels and hero banners matching the site's event categories.
 export const GOOGLE_PASS_STYLES: Record<string, GooglePassStyle> = {
   "hack-night": {
-    heroAsset: "/wallet-hero-hack-night.png?v=2",
+    heroAsset: "/wallet-hero-hack-night.png?v=3",
     label: "Hack Night",
   },
   workshop: {
-    heroAsset: "/wallet-hero-workshop.png?v=2",
+    heroAsset: "/wallet-hero-workshop.png?v=3",
     label: "Workshop",
   },
   show: {
-    heroAsset: "/wallet-hero-show.png?v=2",
+    heroAsset: "/wallet-hero-show.png?v=3",
     label: "Show",
   },
   default: {
-    heroAsset: "/wallet-hero-default.png?v=2",
+    heroAsset: "/wallet-hero-default.png?v=3",
     label: "Purdue Hackers",
   },
 };
@@ -105,8 +105,8 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
   const safeSlug = event.slug.replace(/[^a-zA-Z0-9._-]/g, "-") || "event";
   const classId = `${issuerId}.ph-event-card-v1`;
   const objectId = guest
-    ? `${issuerId}.ph-pass-v3-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
-    : `${issuerId}.ph-pass-v3-${safeSlug}`;
+    ? `${issuerId}.ph-pass-v4-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
+    : `${issuerId}.ph-pass-v4-${safeSlug}`;
 
   const knownStyle = GOOGLE_PASS_STYLES[event.category];
   const style = knownStyle ?? GOOGLE_PASS_STYLES.default!;
