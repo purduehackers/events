@@ -269,6 +269,21 @@ export default function NotificationSettings() {
               </a>
             </p>
           )}
+          {authUser?.emailVerified && prefs && (
+            <p className="mt-4">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setError("");
+                  setSavedNotice("");
+                  setView("preferences");
+                }}
+              >
+                Back to settings for {authUser.email}
+              </button>
+            </p>
+          )}
         </form>
       )}
       {view === "loading" && <p role="status">Loading your settings…</p>}
@@ -400,6 +415,21 @@ export default function NotificationSettings() {
           {savedNotice && (
             <p className="text-yellow mt-4 text-sm" role="status">
               {savedNotice}
+            </p>
+          )}
+          {authUser && !token && (
+            <p className="mt-4">
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => {
+                  setError("");
+                  setSavedNotice("");
+                  setView("request");
+                }}
+              >
+                Manage a different email
+              </button>
             </p>
           )}
         </form>
