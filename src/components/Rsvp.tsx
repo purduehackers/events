@@ -109,15 +109,18 @@ export default function Rsvp({
       setAuthConfigured(state.configured);
       setAuthUser(state.user);
       if (state.user) {
-        const resolvedProfile: Profile = savedProfile?.email
-          ? {
-              email: savedProfile.email,
-              name: savedProfile.name || state.user.name,
-            }
-          : {
-              email: state.user.email,
-              name: state.user.name,
-            };
+        const isIdEmail =
+          savedProfile?.email?.toLowerCase() === state.user.email.toLowerCase();
+        const resolvedProfile: Profile =
+          savedProfile?.email && !isIdEmail
+            ? {
+                email: savedProfile.email,
+                name: savedProfile.name || state.user.name,
+              }
+            : {
+                email: isIdEmail ? state.user.email : savedProfile?.email || state.user.email,
+                name: state.user.name || savedProfile?.name || "",
+              };
         setProfile(resolvedProfile);
         setEmail(resolvedProfile.email);
         setName(resolvedProfile.name ?? "");
@@ -531,11 +534,17 @@ export default function Rsvp({
                     setAnimateSwap(true);
                     return;
                   }
-                  setProfile((prev) => ({
-                    email: next,
-                    name: prev?.name || authUser.name,
-                  }));
+                  const isIdEmail =
+                    next.toLowerCase() === authUser.email.toLowerCase();
+                  const localProfile = readJson<Profile>(PROFILE_KEY);
+                  const nextName = isIdEmail
+                    ? authUser.name
+                    : localProfile?.email?.toLowerCase() === next.toLowerCase()
+                      ? localProfile.name ?? ""
+                      : "";
+                  setProfile({ email: next, name: nextName });
                   setEmail(next);
+                  setName(nextName);
                   setSeriesToken(
                     series ? readJson<string>(seriesKey(series.id, next)) || "" : "",
                   );
