@@ -379,7 +379,7 @@ test("POST /api/me/rsvps/cancel verifies ownership and forwards stored cancelTok
   ]);
 });
 
-test("GET /api/me/notifications requires auth and returns defaults or token status without exposing token", async () => {
+test("GET /api/me/notifications requires verified auth and proxies authenticated-status without leaking extra fields", async () => {
   setTestAuthEnv();
 
   const unauthRes = await myNotificationsGet({
@@ -387,45 +387,28 @@ test("GET /api/me/notifications requires auth and returns defaults or token stat
   });
   expect(unauthRes.status).toBe(401);
 
-  globalThis.fetch = async () => Response.json({ docs: [] });
-  const defaultRes = await myNotificationsGet({
+  const unverifiedRes = await myNotificationsGet({
     request: new Request("https://events.purduehackers.com/api/me/notifications", {
-      headers: { Cookie: makeSessionCookie() },
+      headers: { Cookie: makeSessionCookie({ emailVerified: false }) },
     }),
   });
-  expect(defaultRes.status).toBe(200);
-  expect(defaultRes.headers.get("Cache-Control")).toBe("private, no-store");
-  expect(await defaultRes.json()).toEqual({
-    active: false,
-    useHistory: true,
-    workshops: false,
-    shows: false,
-    confirmations: true,
-    reminders: true,
-    updates: true,
-    series: [],
-  });
+  expect(unverifiedRes.status).toBe(403);
 
-  const weeklyToken = "a".repeat(64);
-  globalThis.fetch = async (url) => {
-    if (String(url).includes("/api/weekly-alerts?")) {
-      return Response.json({ docs: [{ id: 9, token: weeklyToken }] });
-    }
-    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
-      return Response.json({
-        active: true,
-        useHistory: true,
-        workshops: false,
-        shows: true,
-        confirmations: true,
-        reminders: false,
-        updates: true,
-        token: weeklyToken,
-        email: "hidden@purduehackers.com",
-        series: [{ id: 1, name: "Hack Night", muted: false, token: weeklyToken }],
-      });
-    }
-    throw new Error(`Unexpected URL: ${url}`);
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([String(url), init?.method ?? "GET", JSON.parse(init.body)]);
+    return Response.json({
+      active: true,
+      useHistory: true,
+      workshops: false,
+      shows: true,
+      confirmations: true,
+      reminders: false,
+      updates: true,
+      token: "a".repeat(64),
+      email: "hidden@purduehackers.com",
+      series: [{ id: 1, name: "Hack Night", muted: false, secret: "x" }],
+    });
   };
 
   const prefsRes = await myNotificationsGet({
@@ -434,6 +417,15 @@ test("GET /api/me/notifications requires auth and returns defaults or token stat
     }),
   });
   expect(prefsRes.status).toBe(200);
+  expect(prefsRes.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(calls).toEqual([
+    [
+      "https://cms.purduehackers.com/api/weekly-alerts/preferences",
+      "POST",
+      { action: "authenticated-status", email: "Artus@purduehackers.com" },
+    ],
+  ]);
+
   const prefs = await prefsRes.json();
   expect(prefs.token).toBeUndefined();
   expect(prefs.email).toBeUndefined();
@@ -449,7 +441,7 @@ test("GET /api/me/notifications requires auth and returns defaults or token stat
   });
 });
 
-test("POST /api/me/notifications requires auth, validates payload, and updates or creates prefs", async () => {
+test("POST /api/me/notifications requires verified auth, validates payload, and calls authenticated-settings", async () => {
   setTestAuthEnv();
 
   const payload = {
@@ -472,6 +464,18 @@ test("POST /api/me/notifications requires auth, validates payload, and updates o
   });
   expect(unauthRes.status).toBe(401);
 
+  const unverifiedRes = await myNotificationsPost({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: makeSessionCookie({ emailVerified: false }),
+      },
+      body: JSON.stringify(payload),
+    }),
+  });
+  expect(unverifiedRes.status).toBe(403);
+
   const badRes = await myNotificationsPost({
     request: new Request("https://events.purduehackers.com/api/me/notifications", {
       method: "POST",
@@ -481,57 +485,30 @@ test("POST /api/me/notifications requires auth, validates payload, and updates o
   });
   expect(badRes.status).toBe(400);
 
-  const weeklyToken = "b".repeat(64);
-  const existingCalls = [];
+  const calls = [];
   globalThis.fetch = async (url, init) => {
-    existingCalls.push([String(url), init?.method ?? "GET", init?.body ? JSON.parse(init.body) : null]);
-    if (String(url).includes("/api/weekly-alerts?")) {
-      return Response.json({ docs: [{ id: 9, token: weeklyToken }] });
-    }
-    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
-      return Response.json({ ok: true });
-    }
-    throw new Error(`Unexpected URL: ${url}`);
+    calls.push([String(url), init?.method ?? "GET", JSON.parse(init.body)]);
+    return Response.json({ ok: true });
   };
 
-  const updateRes = await myNotificationsPost({
+  const saveRes = await myNotificationsPost({
     request: new Request("https://events.purduehackers.com/api/me/notifications", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: makeSessionCookie() },
       body: JSON.stringify(payload),
     }),
   });
-  expect(updateRes.status).toBe(200);
-  expect(existingCalls[1]).toEqual([
-    "https://cms.purduehackers.com/api/weekly-alerts/preferences",
-    "POST",
-    { action: "settings", token: weeklyToken, ...payload },
+  expect(saveRes.status).toBe(200);
+  expect(await saveRes.json()).toEqual({ ok: true });
+  expect(calls).toEqual([
+    [
+      "https://cms.purduehackers.com/api/weekly-alerts/preferences",
+      "POST",
+      {
+        action: "authenticated-settings",
+        email: "Artus@purduehackers.com",
+        ...payload,
+      },
+    ],
   ]);
-
-  const createCalls = [];
-  globalThis.fetch = async (url, init) => {
-    createCalls.push([String(url), init?.method ?? "GET", init?.body ? JSON.parse(init.body) : null]);
-    if (String(url).includes("/api/weekly-alerts?")) {
-      return Response.json({ docs: [] });
-    }
-    if (String(url).endsWith("/api/weekly-alerts")) {
-      return Response.json({ doc: { id: 10, token: weeklyToken } }, { status: 201 });
-    }
-    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
-      return Response.json({ ok: true });
-    }
-    throw new Error(`Unexpected URL: ${url}`);
-  };
-
-  const createRes = await myNotificationsPost({
-    request: new Request("https://events.purduehackers.com/api/me/notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: makeSessionCookie() },
-      body: JSON.stringify(payload),
-    }),
-  });
-  expect(createRes.status).toBe(200);
-  expect(createCalls[1][0]).toBe("https://cms.purduehackers.com/api/weekly-alerts");
-  expect(createCalls[1][2].email).toBe("artus@purduehackers.com");
-  expect(createCalls[2][0]).toBe("https://cms.purduehackers.com/api/weekly-alerts/preferences");
 });
