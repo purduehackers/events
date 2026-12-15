@@ -70,7 +70,9 @@ export const GET: APIRoute = async ({ params, url }) => {
       url.protocol === "https:" &&
       url.hostname !== "localhost" &&
       url.hostname !== "127.0.0.1";
-    const logoUrl = isPublicOrigin ? new URL("/wallet-logo.png", url.origin).toString() : null;
+    const logoUrl = isPublicOrigin
+      ? new URL("/wallet-logo.png?v=2", url.origin).toString()
+      : null;
     const fallbackHeroUrl = isPublicOrigin
       ? new URL(style.heroAsset, url.origin).toString()
       : null;

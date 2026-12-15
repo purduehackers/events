@@ -5,38 +5,29 @@ import { format } from "date-fns";
 const EVENT_TZ = "America/Indiana/Indianapolis";
 
 export interface GooglePassStyle {
-  bg: string;
   heroAsset: string;
   label: string;
 }
 
-// Passes wear the site's category colors — matching the Apple Wallet palette.
+// Category labels and hero banners matching the site's event categories.
 export const GOOGLE_PASS_STYLES: Record<string, GooglePassStyle> = {
   "hack-night": {
-    bg: "#fdd34a",
-    heroAsset: "/wallet-hero-hack-night.png",
+    heroAsset: "/wallet-hero-hack-night.png?v=2",
     label: "Hack Night",
   },
   workshop: {
-    bg: "#efb9ff",
-    heroAsset: "/wallet-hero-workshop.png",
+    heroAsset: "/wallet-hero-workshop.png?v=2",
     label: "Workshop",
   },
   show: {
-    bg: "#ffa600",
-    heroAsset: "/wallet-hero-show.png",
+    heroAsset: "/wallet-hero-show.png?v=2",
     label: "Show",
   },
   default: {
-    bg: "#7d3bff",
-    heroAsset: "/wallet-hero-default.png",
+    heroAsset: "/wallet-hero-default.png?v=2",
     label: "Purdue Hackers",
   },
 };
-
-export const GOOGLE_PASS_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(GOOGLE_PASS_STYLES).map(([key, style]) => [key, style.bg]),
-);
 
 export interface GoogleWalletPassInput {
   issuerId: string;
@@ -114,8 +105,8 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
   const safeSlug = event.slug.replace(/[^a-zA-Z0-9._-]/g, "-") || "event";
   const classId = `${issuerId}.ph-event-card-v1`;
   const objectId = guest
-    ? `${issuerId}.ph-pass-v2-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
-    : `${issuerId}.ph-pass-v2-${safeSlug}`;
+    ? `${issuerId}.ph-pass-v3-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
+    : `${issuerId}.ph-pass-v3-${safeSlug}`;
 
   const knownStyle = GOOGLE_PASS_STYLES[event.category];
   const style = knownStyle ?? GOOGLE_PASS_STYLES.default!;
