@@ -105,3 +105,41 @@ test("the scheduled job does not accept audience or clock overrides", async () =
   expect((await tick(process.env.CRON_SECRET)).status).toBe(200);
   expect(calls).toEqual([["/api/weekly-alerts/deliver", "POST", undefined]]);
 });
+
+test("notification settings require a complete selection and never expose RSVP credentials", async () => {
+  const calls = [];
+  const options = {
+    active: false,
+    useHistory: true,
+    shows: false,
+    workshops: false,
+    confirmations: false,
+    updates: true,
+    reminders: true,
+  };
+  globalThis.fetch = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return Response.json({
+      ...options,
+      email: "private@example.org",
+      series: [{ id: 1, name: "Hack Night", muted: true, token }],
+    });
+  };
+  const settings = { ...options, action: "settings", token, mutedSeries: [1] };
+  expect((await call({ ...settings, token: undefined })).status).toBe(400);
+  expect((await call({ ...settings, updates: undefined })).status).toBe(400);
+  expect((await call({ ...settings, mutedSeries: ["1"] })).status).toBe(400);
+  expect(
+    (await call({ ...settings, active: true, useHistory: false })).status,
+  ).toBe(400);
+  expect(
+    await (
+      await call({ ...settings, stop: true, email: "test@example.org" })
+    ).json(),
+  ).toEqual({ ok: true });
+  expect(calls).toEqual([settings]);
+  expect(await (await call({ action: "status", token })).json()).toEqual({
+    ...options,
+    series: [{ id: 1, name: "Hack Night", muted: true }],
+  });
+});

@@ -39,6 +39,37 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   if (action === "status" || action === "stop" || action === "disable") {
     return postPreferences({ action, token });
   }
+  if (action === "settings") {
+    const { active, confirmations, reminders, updates, mutedSeries } = body;
+    if (
+      ![
+        active,
+        confirmations,
+        reminders,
+        updates,
+        useHistory,
+        workshops,
+        shows,
+      ].every((v) => typeof v === "boolean") ||
+      (active && !(useHistory || workshops || shows)) ||
+      !Array.isArray(mutedSeries) ||
+      mutedSeries.length > 500 ||
+      !mutedSeries.every((id) => Number.isSafeInteger(id) && id > 0)
+    )
+      return invalid();
+    return postPreferences({
+      action,
+      token,
+      active,
+      confirmations,
+      reminders,
+      updates,
+      mutedSeries,
+      useHistory,
+      workshops,
+      shows,
+    });
+  }
   if (
     action === "save" &&
     [useHistory, workshops, shows].every((v) => typeof v === "boolean") &&

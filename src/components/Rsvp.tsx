@@ -169,9 +169,9 @@ export default function Rsvp({
         setAlerts(false);
         try {
           await weekly({ action: "request", email: savedProfile.email });
-          setMessage("Check your inbox to confirm weekly event alerts and choose your interests.");
+          setMessage("Check your inbox, then turn on weekly recommendations in Notification settings.");
         } catch {
-          setMessage("Your RSVP is saved. We couldn’t send the link for weekly alerts. Try again from Weekly alerts on the events page.");
+          setMessage("Your RSVP is saved. We couldn’t send the link for weekly alerts. Try again from Notification settings on the events page.");
         }
       }
     } catch {

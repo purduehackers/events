@@ -1,0 +1,27 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import SlugLayout from "@/layouts/SlugLayout.astro";
+import NotificationSettings from "@/components/NotificationSettings";
+---
+<Layout canonicalPath="/notifications">
+  <Fragment slot="social">
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Choose which Purdue Hackers event emails you receive, including reminders and weekly recommendations." />
+  </Fragment>
+  <SlugLayout>
+    <div class="flex grow items-center justify-center bg-card-light dark:bg-black bg-grid [--grid-size:48px] [--grid-color:rgba(0,0,0,0.12)] dark:[--grid-color:rgba(255,255,255,0.12)] pt-24 pb-16 px-5 sm:pt-32 sm:pb-24">
+      <section class="w-full max-w-2xl bg-zinc-950 text-white border-2 border-black dark:border-zinc-500 shadow-[6px_6px_0_var(--purple-700)]">
+        <div class="flex justify-between items-center bg-yellow text-black border-b-2 border-black px-5 py-3 sm:px-8 font-pixel text-xs sm:text-sm">
+          <span>Purdue Hackers</span>
+          <svg aria-hidden="true" width="32" height="22" viewBox="0 0 16 11" fill="currentColor" shape-rendering="crispEdges">
+            <path fill-rule="evenodd" d="M0 0h16v11H0zM1 1v9h14V1z"/>
+            <path d="M1 1h2v1H1zm2 1h2v1H3zm2 1h2v1H5zm2 1h2v1H7zm2-1h2v1H9zm2-1h2v1h-2zm2-1h2v1h-2zM1 9h2v1H1zm2-1h1V9H3zm1-1h1v1H4zm7 0h1v1h-1zm1 1h1v1h-1zm1 1h2v1h-2z"/>
+          </svg>
+        </div>
+        <div class="px-5 py-7 sm:px-9 sm:py-10 font-subtext">
+          <NotificationSettings client:load />
+        </div>
+      </section>
+    </div>
+  </SlugLayout>
+</Layout>

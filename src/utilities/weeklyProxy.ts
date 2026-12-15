@@ -17,8 +17,36 @@ export async function postPreferences(data: AlertRequest) {
     });
     if (res.ok) {
       if (data.action !== "status") return jsonResponse({ ok: true });
-      const { active, useHistory, workshops, shows } = await res.json();
-      return jsonResponse({ active, useHistory, workshops, shows });
+      const {
+        active,
+        useHistory,
+        workshops,
+        shows,
+        confirmations,
+        reminders,
+        updates,
+        series,
+      } = await res.json();
+      return jsonResponse({
+        active,
+        useHistory,
+        workshops,
+        shows,
+        confirmations,
+        reminders,
+        updates,
+        series: series?.map(
+          ({
+            id,
+            name,
+            muted,
+          }: {
+            id: number;
+            name: string;
+            muted: boolean;
+          }) => ({ id, name, muted }),
+        ),
+      });
     }
     return jsonResponse({ ok: false }, res.status === 400 ? 400 : 502);
   } catch {
