@@ -454,35 +454,16 @@ export default function Rsvp({
           ) : (
             <>Use the link in your confirmation email.</>
           )}
-          {authUser && (
-            <>
-              {" "}
-              <a
-                href="/my-events"
-                className="underline underline-offset-4 text-yellow hover:text-white transition-colors duration-150"
-              >
-                Manage my events →
-              </a>
-            </>
-          )}
         </p>
         {statusMessage("text-left")}
       </div>
     );
   } else if (profile && !showForm) {
     // Returning guest (or signed-in Purdue Hackers ID), not yet going: one click does it
-    const isPhIdProfile = Boolean(
-      authUser && profile.email.toLowerCase() === authUser.email.toLowerCase(),
-    );
     content = (
       <div className={swapClass}>
         {askHeading}
         {seriesNote}
-        {isPhIdProfile && (
-          <p className="mb-3 font-pixel uppercase text-xs text-yellow text-center">
-            Signed in with Purdue Hackers ID ({authUser?.name})
-          </p>
-        )}
         <div className="flex flex-col gap-2">
           {weeklyChoice}
           <button
@@ -491,29 +472,19 @@ export default function Rsvp({
             disabled={isBusy || checking}
             className="cursor-pointer w-full text-white bg-purple-700 dark:bg-black font-pixel font-bold py-2 px-4 [overflow-wrap:anywhere] disabled:opacity-85 focus-visible:outline-yellow"
           >
-            {isBusy ? "Submitting..." : `RSVP as ${profile.email}`}
+            {isBusy ? "Submitting..." : `RSVP as ${profile.name || profile.email}`}
           </button>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAlerts(false);
-                setShowForm(true);
-                setAnimateSwap(true);
-              }}
-              className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 text-center focus-visible:outline-yellow"
-            >
-              not you? use a different email →
-            </button>
-            {authUser && (
-              <a
-                href="/my-events"
-                className="font-subtext text-xs text-yellow hover:text-white underline underline-offset-4 transition-colors duration-150"
-              >
-                My events →
-              </a>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setAlerts(false);
+              setShowForm(true);
+              setAnimateSwap(true);
+            }}
+            className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 text-center focus-visible:outline-yellow"
+          >
+            not you? use a different email →
+          </button>
         </div>
         {statusMessage("text-center")}
       </div>
@@ -570,12 +541,15 @@ export default function Rsvp({
             {isBusy ? "Submitting..." : "RSVP"}
           </button>
           {authConfigured && !authUser && (
-            <a
-              href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
-              className="mt-1 inline-flex items-center justify-center font-pixel uppercase text-xs text-yellow border-1 border-yellow/50 hover:border-yellow py-2 px-3 transition-colors duration-150 focus-visible:outline-yellow"
-            >
-              Sign in with Purdue Hackers ID to auto-fill →
-            </a>
+            <p className="font-subtext text-xs text-white/75 text-center">
+              Have a Purdue Hackers ID?{" "}
+              <a
+                href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
+                className="underline underline-offset-4 hover:text-yellow transition-colors duration-150 focus-visible:outline-yellow"
+              >
+                Sign in to auto-fill
+              </a>
+            </p>
           )}
           {statusMessage("text-center")}
         </form>
