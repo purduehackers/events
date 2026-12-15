@@ -18,6 +18,10 @@ import { GET as meGet } from "../src/pages/api/auth/me";
 import { POST as logoutPost } from "../src/pages/api/auth/logout";
 import { GET as myRsvpsGet } from "../src/pages/api/me/rsvps";
 import { POST as cancelMyRsvpPost } from "../src/pages/api/me/rsvps/cancel";
+import {
+  GET as myNotificationsGet,
+  POST as myNotificationsPost,
+} from "../src/pages/api/me/notifications";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = {
@@ -373,4 +377,161 @@ test("POST /api/me/rsvps/cancel verifies ownership and forwards stored cancelTok
     ["https://cms.purduehackers.com/api/rsvps/101?depth=0", undefined, null],
     ["https://cms.purduehackers.com/api/rsvps/cancel", "POST", { token: "real-cancel-tok" }],
   ]);
+});
+
+test("GET /api/me/notifications requires auth and returns defaults or token status without exposing token", async () => {
+  setTestAuthEnv();
+
+  const unauthRes = await myNotificationsGet({
+    request: new Request("https://events.purduehackers.com/api/me/notifications"),
+  });
+  expect(unauthRes.status).toBe(401);
+
+  globalThis.fetch = async () => Response.json({ docs: [] });
+  const defaultRes = await myNotificationsGet({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      headers: { Cookie: makeSessionCookie() },
+    }),
+  });
+  expect(defaultRes.status).toBe(200);
+  expect(defaultRes.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await defaultRes.json()).toEqual({
+    active: false,
+    useHistory: true,
+    workshops: false,
+    shows: false,
+    confirmations: true,
+    reminders: true,
+    updates: true,
+    series: [],
+  });
+
+  const weeklyToken = "a".repeat(64);
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/api/weekly-alerts?")) {
+      return Response.json({ docs: [{ id: 9, token: weeklyToken }] });
+    }
+    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
+      return Response.json({
+        active: true,
+        useHistory: true,
+        workshops: false,
+        shows: true,
+        confirmations: true,
+        reminders: false,
+        updates: true,
+        token: weeklyToken,
+        email: "hidden@purduehackers.com",
+        series: [{ id: 1, name: "Hack Night", muted: false, token: weeklyToken }],
+      });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const prefsRes = await myNotificationsGet({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      headers: { Cookie: makeSessionCookie() },
+    }),
+  });
+  expect(prefsRes.status).toBe(200);
+  const prefs = await prefsRes.json();
+  expect(prefs.token).toBeUndefined();
+  expect(prefs.email).toBeUndefined();
+  expect(prefs).toEqual({
+    active: true,
+    useHistory: true,
+    workshops: false,
+    shows: true,
+    confirmations: true,
+    reminders: false,
+    updates: true,
+    series: [{ id: 1, name: "Hack Night", muted: false }],
+  });
+});
+
+test("POST /api/me/notifications requires auth, validates payload, and updates or creates prefs", async () => {
+  setTestAuthEnv();
+
+  const payload = {
+    active: true,
+    useHistory: true,
+    workshops: false,
+    shows: false,
+    confirmations: true,
+    reminders: true,
+    updates: false,
+    mutedSeries: [2],
+  };
+
+  const unauthRes = await myNotificationsPost({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  });
+  expect(unauthRes.status).toBe(401);
+
+  const badRes = await myNotificationsPost({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: makeSessionCookie() },
+      body: JSON.stringify({ ...payload, useHistory: false }),
+    }),
+  });
+  expect(badRes.status).toBe(400);
+
+  const weeklyToken = "b".repeat(64);
+  const existingCalls = [];
+  globalThis.fetch = async (url, init) => {
+    existingCalls.push([String(url), init?.method ?? "GET", init?.body ? JSON.parse(init.body) : null]);
+    if (String(url).includes("/api/weekly-alerts?")) {
+      return Response.json({ docs: [{ id: 9, token: weeklyToken }] });
+    }
+    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
+      return Response.json({ ok: true });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const updateRes = await myNotificationsPost({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: makeSessionCookie() },
+      body: JSON.stringify(payload),
+    }),
+  });
+  expect(updateRes.status).toBe(200);
+  expect(existingCalls[1]).toEqual([
+    "https://cms.purduehackers.com/api/weekly-alerts/preferences",
+    "POST",
+    { action: "settings", token: weeklyToken, ...payload },
+  ]);
+
+  const createCalls = [];
+  globalThis.fetch = async (url, init) => {
+    createCalls.push([String(url), init?.method ?? "GET", init?.body ? JSON.parse(init.body) : null]);
+    if (String(url).includes("/api/weekly-alerts?")) {
+      return Response.json({ docs: [] });
+    }
+    if (String(url).endsWith("/api/weekly-alerts")) {
+      return Response.json({ doc: { id: 10, token: weeklyToken } }, { status: 201 });
+    }
+    if (String(url).endsWith("/api/weekly-alerts/preferences")) {
+      return Response.json({ ok: true });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const createRes = await myNotificationsPost({
+    request: new Request("https://events.purduehackers.com/api/me/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: makeSessionCookie() },
+      body: JSON.stringify(payload),
+    }),
+  });
+  expect(createRes.status).toBe(200);
+  expect(createCalls[1][0]).toBe("https://cms.purduehackers.com/api/weekly-alerts");
+  expect(createCalls[1][2].email).toBe("artus@purduehackers.com");
+  expect(createCalls[2][0]).toBe("https://cms.purduehackers.com/api/weekly-alerts/preferences");
 });
