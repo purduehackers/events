@@ -49,19 +49,24 @@ export const GET: APIRoute = async ({ request, url }) => {
   const redirectUri = new URL("/api/auth/callback", url.origin).toString();
 
   try {
+    const basicAuth = Buffer.from(
+      `${encodeURIComponent(env.PH_ID_CLIENT_ID)}:${encodeURIComponent(env.PH_ID_CLIENT_SECRET)}`,
+    ).toString("base64");
     const tokenRes = await fetch(PH_ID_TOKEN_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
         redirect_uri: redirectUri,
-        client_id: env.PH_ID_CLIENT_ID,
-        client_secret: env.PH_ID_CLIENT_SECRET,
         code_verifier: oauth.verifier,
       }).toString(),
     });
     if (!tokenRes.ok) {
+      console.error("PH ID token exchange failed", tokenRes.status);
       return new Response(null, {
         status: 302,
         headers: {
@@ -88,6 +93,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
     if (!userRes.ok) {
+      console.error("PH ID userinfo failed", userRes.status);
       return new Response(null, {
         status: 302,
         headers: {

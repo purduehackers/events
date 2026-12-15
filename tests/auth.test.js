@@ -170,6 +170,16 @@ test("GET /api/auth/callback exchanges code and sets signed session cookie", asy
   expect(res.headers.get("Location")).toBe("/my-events");
   expect(fetchCalls).toHaveLength(2);
 
+  const [tokenUrl, tokenInit] = fetchCalls[0];
+  expect(tokenUrl).toBe(PH_ID_TOKEN_URL);
+  expect(tokenInit.headers.Authorization).toStartWith("Basic ");
+  const decodedAuth = Buffer.from(
+    tokenInit.headers.Authorization.slice("Basic ".length),
+    "base64",
+  ).toString("utf8");
+  expect(decodedAuth).toBe("test-client-id:test-client-secret");
+  expect(String(tokenInit.body)).not.toContain("client_secret");
+
   const cookies = res.headers.getSetCookie();
   const sessionCookie = cookies.find((c) => c.startsWith(`${SESSION_COOKIE}=`));
   expect(sessionCookie).toBeTruthy();
