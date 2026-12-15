@@ -31,9 +31,6 @@ function getEnv(): Record<string, string | undefined> {
   return import.meta.env as Record<string, string | undefined>;
 }
 
-/**
- * Returns true when Purdue Hackers ID OAuth and session signing secrets are present.
- */
 export function isAuthConfigured(): boolean {
   const env = getEnv();
   return Boolean(
@@ -43,9 +40,6 @@ export function isAuthConfigured(): boolean {
   );
 }
 
-/**
- * Prevents open redirects by allowing only relative single-slash paths.
- */
 export function sanitizeNextPath(
   next: string | null | undefined,
   fallback = "/my-events",
@@ -64,18 +58,12 @@ export function sanitizeNextPath(
   return trimmed;
 }
 
-/**
- * Signs a JSON-serializable payload into a compact `<base64url>.<hmac>` token.
- */
 export function signPayload(payload: object, secret: string): string {
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = createHmac("sha256", secret).update(encoded).digest("base64url");
   return `${encoded}.${signature}`;
 }
 
-/**
- * Verifies a signed token using constant-time comparison and checks expiration.
- */
 export function verifyPayload<T extends { exp?: number }>(
   token: string | null | undefined,
   secret: string,
@@ -114,18 +102,12 @@ export function verifyPayload<T extends { exp?: number }>(
   }
 }
 
-/**
- * Creates a PKCE code_verifier and S256 code_challenge pair.
- */
 export function createPkcePair(): { verifier: string; challenge: string } {
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
   return { verifier, challenge };
 }
 
-/**
- * Parses a single named cookie from a raw Cookie header.
- */
 export function parseCookie(
   cookieHeader: string | null | undefined,
   name: string,
@@ -141,9 +123,6 @@ export function parseCookie(
   return null;
 }
 
-/**
- * Reads and validates the current user session from a Cookie header.
- */
 export function readSession(cookieHeader: string | null | undefined): SessionUser | null {
   const secret = getEnv().SESSION_SECRET;
   if (!secret) return null;
@@ -153,9 +132,6 @@ export function readSession(cookieHeader: string | null | undefined): SessionUse
   return session;
 }
 
-/**
- * Reads and validates the transient OAuth PKCE state cookie from a Cookie header.
- */
 export function readOAuthState(cookieHeader: string | null | undefined): OAuthState | null {
   const secret = getEnv().SESSION_SECRET;
   if (!secret) return null;
@@ -165,9 +141,6 @@ export function readOAuthState(cookieHeader: string | null | undefined): OAuthSt
   return oauth;
 }
 
-/**
- * Builds a Set-Cookie header string with HttpOnly and SameSite defaults.
- */
 export function buildCookie(
   name: string,
   value: string,

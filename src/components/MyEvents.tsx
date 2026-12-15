@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import type { UserRsvpItem } from "@/pages/api/me/rsvps";
 import { fetchAuthState, signOut, type PublicUser } from "@/utilities/authClient";
 import { getCategorySlug } from "@/utilities/helpers";
-import { forgetCancelledDate } from "@/utilities/rsvpStorage";
+import { writeStoredRsvp } from "@/utilities/rsvpStorage";
 
 interface MyEventsProps {
   walletConfigured: boolean;
@@ -52,7 +52,7 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetchAuthState(true)
+    fetchAuthState()
       .then(async (state) => {
         if (cancelled) return;
         setConfigured(state.configured);
@@ -86,8 +86,7 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
       }
       setConfirmCancelId(null);
       setUpcoming((prev) => prev.filter((r) => r.rsvpId !== item.rsvpId));
-      // Clear any matching stored local RSVP if present
-      forgetCancelledDate(String(item.rsvpId));
+      writeStoredRsvp(item.event.id, null);
     } catch {
       setError("Couldn't cancel that RSVP. Please try again.");
     } finally {
@@ -151,7 +150,6 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      {/* Account header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b-1 border-white/20 pb-5">
         <div className="flex items-center gap-3 min-w-0">
           {user.picture && (
@@ -200,7 +198,6 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
         </p>
       ) : (
         <>
-          {/* Summary */}
           <div className="flex flex-wrap gap-3 text-xs font-pixel uppercase">
             <span className="border-1 border-yellow/60 text-yellow px-2.5 py-1">
               {upcoming.length} upcoming
@@ -216,7 +213,6 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
             </p>
           )}
 
-          {/* Upcoming RSVPs */}
           <section>
             <h2 className="font-pixel text-sm uppercase text-yellow mb-3">
               -- Upcoming RSVPs --
@@ -325,7 +321,6 @@ export default function MyEvents({ walletConfigured }: MyEventsProps) {
             )}
           </section>
 
-          {/* Past Events */}
           <section>
             <h2 className="font-pixel text-sm uppercase text-white/80 mb-3">
               -- Past Events --

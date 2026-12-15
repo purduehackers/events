@@ -498,6 +498,13 @@ export default function Rsvp({
       }
     }
 
+    const selectedEmail =
+      (authUser &&
+        emailOptions.find(
+          (o) => o.email.toLowerCase() === profile.email.toLowerCase(),
+        )?.email) ??
+      profile.email;
+
     content = (
       <div className={swapClass}>
         {askHeading}
@@ -514,7 +521,7 @@ export default function Rsvp({
               <select
                 id="rsvp-email-select"
                 aria-label="Email for RSVP"
-                value={profile.email}
+                value={selectedEmail}
                 onChange={(e) => {
                   const next = e.target.value;
                   if (next === "__other__") {

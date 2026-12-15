@@ -10,8 +10,8 @@ export default function AccountMenu() {
   useEffect(() => {
     setCurrentPath(window.location.pathname + window.location.search);
 
-    const load = (force = false) => {
-      void fetchAuthState(force).then((state) => {
+    const load = () => {
+      void fetchAuthState().then((state) => {
         setConfigured(state.configured);
         setUser(state.user);
         setReady(true);
@@ -19,9 +19,8 @@ export default function AccountMenu() {
     };
 
     load();
-    const onAuthChanged = () => load(true);
-    window.addEventListener("ph:auth-changed", onAuthChanged);
-    return () => window.removeEventListener("ph:auth-changed", onAuthChanged);
+    window.addEventListener("ph:auth-changed", load);
+    return () => window.removeEventListener("ph:auth-changed", load);
   }, []);
 
   if (!ready || !configured) return null;

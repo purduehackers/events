@@ -30,12 +30,8 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   const oauth = readOAuthState(request.headers.get("cookie"));
   const fallbackRedirect = sanitizeNextPath(oauth?.next, "/");
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
-  const errorParam = url.searchParams.get("error");
-
-  if (errorParam || !oauth || !code || !state || state !== oauth.state) {
-    return new Response(null, {
+  const abort = () =>
+    new Response(null, {
       status: 302,
       headers: {
         Location: fallbackRedirect,
@@ -43,6 +39,12 @@ export const GET: APIRoute = async ({ request, url }) => {
         "Set-Cookie": clearOauth,
       },
     });
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const errorParam = url.searchParams.get("error");
+
+  if (errorParam || !oauth || !code || !state || state !== oauth.state) {
+    return abort();
   }
 
   const env = import.meta.env as Record<string, string>;
@@ -67,41 +69,18 @@ export const GET: APIRoute = async ({ request, url }) => {
     });
     if (!tokenRes.ok) {
       console.error("PH ID token exchange failed", tokenRes.status);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: fallbackRedirect,
-          "Cache-Control": "no-store",
-          "Set-Cookie": clearOauth,
-        },
-      });
+      return abort();
     }
 
     const tokens = (await tokenRes.json()) as { access_token?: string };
-    if (!tokens.access_token) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: fallbackRedirect,
-          "Cache-Control": "no-store",
-          "Set-Cookie": clearOauth,
-        },
-      });
-    }
+    if (!tokens.access_token) return abort();
 
     const userRes = await fetch(PH_ID_USERINFO_URL, {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
     if (!userRes.ok) {
       console.error("PH ID userinfo failed", userRes.status);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: fallbackRedirect,
-          "Cache-Control": "no-store",
-          "Set-Cookie": clearOauth,
-        },
-      });
+      return abort();
     }
 
     const info = (await userRes.json()) as {
@@ -112,16 +91,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       preferred_username?: string;
       picture?: string;
     };
-    if (!info.sub || !info.email) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: fallbackRedirect,
-          "Cache-Control": "no-store",
-          "Set-Cookie": clearOauth,
-        },
-      });
-    }
+    if (!info.sub || !info.email) return abort();
 
     const session: SessionUser = {
       sub: info.sub,
@@ -152,13 +122,6 @@ export const GET: APIRoute = async ({ request, url }) => {
 
     return new Response(null, { status: 302, headers });
   } catch {
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: fallbackRedirect,
-        "Cache-Control": "no-store",
-        "Set-Cookie": clearOauth,
-      },
-    });
+    return abort();
   }
 };

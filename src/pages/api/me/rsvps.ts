@@ -15,9 +15,6 @@ interface CmsEventDoc {
   start: string;
   end?: string | null;
   location_name?: string | null;
-  location_url?: string | null;
-  series?: { id: number; name: string } | number | null;
-  images?: { image?: { url?: string | null } | null }[] | null;
 }
 
 interface CmsRsvpDoc {
@@ -39,9 +36,6 @@ export interface UserRsvpItem {
     start: string;
     end: string | null;
     location_name: string | null;
-    location_url: string | null;
-    imageUrl: string | null;
-    series: { id: number; name: string } | null;
   };
 }
 
@@ -110,12 +104,6 @@ export const GET: APIRoute = async ({ request, url }) => {
           start: doc.event.start,
           end: doc.event.end ?? null,
           location_name: doc.event.location_name ?? null,
-          location_url: doc.event.location_url ?? null,
-          imageUrl: doc.event.images?.[0]?.image?.url ?? null,
-          series:
-            doc.event.series && typeof doc.event.series === "object"
-              ? doc.event.series
-              : null,
         },
       };
 
