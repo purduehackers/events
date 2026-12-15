@@ -25,19 +25,25 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 import { convertLexicalToHTMLAsync } from '@payloadcms/richtext-lexical/html-async';
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext';
 
-let { cat, slug } = Astro.params;
+const { cat, slug } = Astro.params;
 
-// Fetch event dynamically from CMS
-if (cat == "workshops") cat = "workshop";
-if (cat == "callouts") cat = "callout";
-let res = await fetch(`${CMS_URL}/api/events?where[eventType][contains]=${cat?.toLowerCase()}&where[slug][equals]=${slug}`, {
+// Match the same category slug used in cards and weekly alerts, including
+// custom types with spaces. The CMS enforces globally unique event slugs.
+const params = new URLSearchParams({
+  "where[slug][equals]": slug ?? "",
+  "where[published][equals]": "true",
+  limit: "1",
+});
+const res = await fetch(`${CMS_URL}/api/events?${params}`, {
   headers: {
     Authorization: `service-accounts API-Key ${import.meta.env.PAYLOAD_API_KEY}`,
   },
 });
 const data: PayloadResponse<EventType> = await res.json();
 const event = data.docs[0];
-if (!event?.published) {
+const category = cat?.toLowerCase();
+const legacyCategory = category === "workshops" ? "workshop" : category === "callouts" ? "callout" : category;
+if (!event?.published || ![category, legacyCategory].includes(getCategorySlug(event.eventType))) {
   // No matching event found: render the 404 page with a real 404 status
   // instead of a redirect (redirects get ISR-cached and index as 200s)
   return Astro.rewrite('/404');

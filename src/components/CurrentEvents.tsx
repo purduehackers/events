@@ -57,7 +57,15 @@ export default function CurrentEvents({ apiUrl, initialEvents = null, initialHas
 
     return (
         <div className="w-full flex flex-col text-left gap-y-4 mx-auto">
-            <h2 className="text-3xl sm:text-3xl font-mono font-black m-0">Upcoming</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-3xl font-mono font-black m-0">Upcoming</h2>
+                <a href="/weekly" className="inline-flex items-center gap-2 text-sm font-subtext font-semibold hover:underline underline-offset-4 text-purple-700 dark:text-yellow">
+                    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                        <path d="M1 1h16v12H1zM1 2l8 6 8-6" />
+                    </svg>
+                    Weekly alerts
+                </a>
+            </div>
             {isLoading && events.length === 0 ? (
                 <SkeletonSemesterEvents numEvents={3} semester={CURRENT_SEMESTER} />
             ) : (

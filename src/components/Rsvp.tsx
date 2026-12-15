@@ -5,6 +5,7 @@ import {
   PROFILE_KEY, readJson, writeJson, readStoredRsvp, writeStoredRsvp, seriesKey,
   type Profile, type StoredRsvp,
 } from "@/utilities/rsvpStorage";
+import { weekly } from "@/utilities/weekly";
 import Dialog from "./Dialog";
 import { StarIcon2 } from "./icons/Icons";
 
@@ -59,6 +60,7 @@ export default function Rsvp({
   icsName,
   walletUrl,
 }: RsvpProps) {
+  const [alerts, setAlerts] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -163,6 +165,15 @@ export default function Rsvp({
       setMessage("");
       setAnimateSwap(true);
       if (response.ok) announceCountChange(1);
+      if (alerts) {
+        setAlerts(false);
+        try {
+          await weekly({ action: "request", email: savedProfile.email });
+          setMessage("Check your inbox to confirm weekly event alerts and choose your interests.");
+        } catch {
+          setMessage("Your RSVP is saved. We couldn’t send the link for weekly alerts. Try again from Weekly alerts on the events page.");
+        }
+      }
     } catch {
       setMessage("An error occurred. Please try again.");
     } finally {
@@ -244,6 +255,18 @@ export default function Rsvp({
         </>
       )}
     </div>
+  );
+
+  const weeklyChoice = (
+    <label className="flex items-start gap-2.5 py-1 text-sm font-subtext leading-snug cursor-pointer">
+      <input
+        type="checkbox"
+        className="mt-0.5 size-4 shrink-0 accent-yellow cursor-pointer"
+        checked={alerts}
+        onChange={(e) => setAlerts(e.target.checked)}
+      />
+      <span>Email me weekly when events match my past RSVPs. I’ll confirm by email.</span>
+    </label>
   );
 
   let content;
@@ -360,6 +383,7 @@ export default function Rsvp({
         {askHeading}
         {seriesNote}
         <div className="flex flex-col gap-2">
+          {weeklyChoice}
           <button
             type="button"
             onClick={() => submitRsvp(profile.email, profile.name ?? "")}
@@ -371,6 +395,7 @@ export default function Rsvp({
           <button
             type="button"
             onClick={() => {
+              setAlerts(false);
               setShowForm(true);
               setAnimateSwap(true);
             }}
@@ -425,6 +450,7 @@ export default function Rsvp({
               />
             </div>
           </div>
+          {weeklyChoice}
           <button
             type="submit"
             disabled={isBusy || checking}
