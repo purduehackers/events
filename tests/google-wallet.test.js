@@ -105,7 +105,7 @@ test("returns 404 when CMS event is not found", async () => {
   expect(response.status).toBe(404);
 });
 
-test("returns 302 save link with verified JWT for production origin and guest name", async () => {
+test("returns 302 save link with wideLogo, classTemplateInfo, heroImage, and verified JWT", async () => {
   setTestWalletEnv();
   globalThis.fetch = async () => Response.json({ docs: [SAMPLE_EVENT] }, { status: 200 });
 
@@ -131,7 +131,7 @@ test("returns 302 save link with verified JWT for production origin and guest na
   const [eventClass] = claims.payload.eventTicketClasses;
   const [eventObject] = claims.payload.eventTicketObjects;
 
-  expect(eventClass.id).toBe("3388000000023179899.ph-event-7.13");
+  expect(eventClass.id).toBe("3388000000023179899.ph-event-v2-7.13");
   expect(eventClass.issuerName).toBe("Purdue Hackers");
   expect(eventClass.reviewStatus).toBe("UNDER_REVIEW");
   expect(eventClass.eventName.defaultValue.value).toBe("Hack Night 7.13");
@@ -144,46 +144,96 @@ test("returns 302 save link with verified JWT for production origin and guest na
   expect(eventClass.logo.sourceUri.uri).toBe(
     "https://events.purduehackers.com/wallet-logo.png",
   );
-  expect(eventClass.linksModuleData.uris).toEqual([
+  expect(eventClass.wideLogo.sourceUri.uri).toBe(
+    "https://events.purduehackers.com/wallet-wide-logo-black.png",
+  );
+  expect(eventClass.heroImage.sourceUri.uri).toBe(
+    "https://cms.purduehackers.com/media/hack-night-cover.png",
+  );
+  expect(eventClass.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos).toEqual([
     {
-      uri: "https://events.purduehackers.com/events/hack-night/7.13",
-      description: "Event Page",
-      id: "event-page",
+      twoItems: {
+        startItem: {
+          firstValue: { fields: [{ fieldPath: "object.textModulesData['date']" }] },
+        },
+        endItem: {
+          firstValue: { fields: [{ fieldPath: "object.textModulesData['time']" }] },
+        },
+      },
     },
     {
-      uri: "https://maps.app.goo.gl/gDXHC11FSE8Xk3ff9",
-      description: "Directions",
-      id: "directions",
+      twoItems: {
+        startItem: {
+          firstValue: { fields: [{ fieldPath: "object.textModulesData['guest']" }] },
+        },
+        endItem: {
+          firstValue: { fields: [{ fieldPath: "object.textModulesData['event_type']" }] },
+        },
+      },
     },
   ]);
 
-  expect(eventObject.id).toMatch(/^3388000000023179899\.ph-ticket-7\.13-[0-9a-f]{8}$/);
-  expect(eventObject.classId).toBe("3388000000023179899.ph-event-7.13");
+  expect(eventObject.id).toMatch(/^3388000000023179899\.ph-ticket-v2-7\.13-[0-9a-f]{8}$/);
+  expect(eventObject.classId).toBe("3388000000023179899.ph-event-v2-7.13");
   expect(eventObject.state).toBe("ACTIVE");
   expect(eventObject.ticketHolderName).toBe("Lord Wamuu");
+  expect(eventObject.ticketType.defaultValue.value).toBe("Hack Night");
   expect(eventObject.barcode).toEqual({
     type: "QR_CODE",
     value: "https://events.purduehackers.com/events/hack-night/7.13",
-    alternateText: "7.13",
   });
-  expect(eventObject.heroImage.sourceUri.uri).toBe(
-    "https://cms.purduehackers.com/media/hack-night-cover.png",
+  expect(eventObject.textModulesData).toEqual([
+    { id: "date", header: "DATE", body: "Fri, Jan 15, 2027" },
+    { id: "time", header: "TIME", body: "8:00 PM – 2:00 AM ET" },
+    { id: "guest", header: "GUEST", body: "Lord Wamuu" },
+    { id: "event_type", header: "EVENT", body: "Hack Night" },
+    {
+      id: "cancel",
+      header: "Can't make it?",
+      body: "Cancel anytime from the event page — your spot frees up instantly.",
+    },
+  ]);
+});
+
+test("uses branded fallback hero banner when event has no cover image", async () => {
+  setTestWalletEnv();
+  const eventWithoutCover = { ...SAMPLE_EVENT, images: [] };
+  globalThis.fetch = async () =>
+    Response.json({ docs: [eventWithoutCover] }, { status: 200 });
+
+  const response = await callGet(
+    "7.13",
+    "https://events.purduehackers.com/api/wallet/google/7.13",
+  );
+  expect(response.status).toBe(302);
+  const token = response.headers
+    .get("Location")
+    .slice("https://pay.google.com/gp/v/save/".length);
+  const { claims } = decodeJwtAndVerify(token);
+
+  expect(claims.payload.eventTicketClasses[0].heroImage.sourceUri.uri).toBe(
+    "https://events.purduehackers.com/wallet-hero-hack-night.png",
   );
 });
 
-test("omits logo on localhost origin", async () => {
+test("omits localhost logo, wideLogo, and fallback hero on localhost origin", async () => {
   setTestWalletEnv();
-  globalThis.fetch = async () => Response.json({ docs: [SAMPLE_EVENT] }, { status: 200 });
+  const eventWithoutCover = { ...SAMPLE_EVENT, images: [] };
+  globalThis.fetch = async () =>
+    Response.json({ docs: [eventWithoutCover] }, { status: 200 });
 
   const response = await callGet("7.13", "http://localhost:4321/api/wallet/google/7.13");
   expect(response.status).toBe(302);
-  const location = response.headers.get("Location");
-  const token = location.slice("https://pay.google.com/gp/v/save/".length);
+  const token = response.headers
+    .get("Location")
+    .slice("https://pay.google.com/gp/v/save/".length);
   const { claims } = decodeJwtAndVerify(token);
 
-  expect(claims.payload.eventTicketClasses[0].logo).toBeUndefined();
-  expect(claims.payload.eventTicketObjects[0].ticketHolderName).toBeUndefined();
-  expect(claims.payload.eventTicketObjects[0].id).toBe(
-    "3388000000023179899.ph-ticket-7.13",
-  );
+  const [eventClass] = claims.payload.eventTicketClasses;
+  const [eventObject] = claims.payload.eventTicketObjects;
+  expect(eventClass.logo).toBeUndefined();
+  expect(eventClass.wideLogo).toBeUndefined();
+  expect(eventClass.heroImage).toBeUndefined();
+  expect(eventObject.ticketHolderName).toBeUndefined();
+  expect(eventObject.id).toBe("3388000000023179899.ph-ticket-v2-7.13");
 });

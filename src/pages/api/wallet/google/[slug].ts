@@ -4,7 +4,7 @@ import type { APIRoute } from "astro";
 import { CMS_URL } from "@/utilities/constants";
 import { jsonResponse } from "@/utilities/cms";
 import { getCategorySlug, getEventEnd } from "@/utilities/helpers";
-import { buildGoogleWalletSaveUrl } from "@/utilities/google-wallet";
+import { buildGoogleWalletSaveUrl, GOOGLE_PASS_STYLES } from "@/utilities/google-wallet";
 import { isGoogleWalletConfigured } from "@/utilities/wallet-config";
 
 export const GET: APIRoute = async ({ params, url }) => {
@@ -57,6 +57,7 @@ export const GET: APIRoute = async ({ params, url }) => {
 
     const env = import.meta.env as Record<string, string>;
     const category = getCategorySlug(event.eventType ?? "");
+    const style = GOOGLE_PASS_STYLES[category] ?? GOOGLE_PASS_STYLES.default!;
     const eventEnd = getEventEnd(event);
     const eventUrl = new URL(`/events/${category}/${event.slug}`, url.origin).toString();
     const directionsUrl =
@@ -65,12 +66,22 @@ export const GET: APIRoute = async ({ params, url }) => {
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location_name)}`
         : null);
     const coverUrl = event.images?.[0]?.image?.url ?? null;
-    const logoUrl =
+    const isPublicOrigin =
       url.protocol === "https:" &&
       url.hostname !== "localhost" &&
-      url.hostname !== "127.0.0.1"
-        ? new URL("/wallet-logo.png", url.origin).toString()
-        : null;
+      url.hostname !== "127.0.0.1";
+    const logoUrl = isPublicOrigin ? new URL("/wallet-logo.png", url.origin).toString() : null;
+    const wideLogoUrl = isPublicOrigin
+      ? new URL(
+          style.logoVariant === "black"
+            ? "/wallet-wide-logo-black.png"
+            : "/wallet-wide-logo-yellow.png",
+          url.origin,
+        ).toString()
+      : null;
+    const fallbackHeroUrl = isPublicOrigin
+      ? new URL(style.heroAsset, url.origin).toString()
+      : null;
 
     const saveUrl = buildGoogleWalletSaveUrl({
       issuerId: env.GOOGLE_WALLET_ISSUER_ID,
@@ -80,6 +91,7 @@ export const GET: APIRoute = async ({ params, url }) => {
         name: event.name,
         slug: event.slug,
         category,
+        eventType: event.eventType,
         start: event.start,
         end: eventEnd,
         locationName: event.location_name,
@@ -87,6 +99,8 @@ export const GET: APIRoute = async ({ params, url }) => {
         directionsUrl,
         coverUrl,
         logoUrl,
+        wideLogoUrl,
+        fallbackHeroUrl,
       },
       ...(guest ? { guest } : {}),
     });
