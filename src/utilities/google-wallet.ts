@@ -114,8 +114,8 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
   const safeSlug = event.slug.replace(/[^a-zA-Z0-9._-]/g, "-") || "event";
   const classId = `${issuerId}.ph-event-card-v1`;
   const objectId = guest
-    ? `${issuerId}.ph-pass-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
-    : `${issuerId}.ph-pass-${safeSlug}`;
+    ? `${issuerId}.ph-pass-v2-${safeSlug}-${createHash("sha256").update(guest).digest("hex").slice(0, 8)}`
+    : `${issuerId}.ph-pass-v2-${safeSlug}`;
 
   const knownStyle = GOOGLE_PASS_STYLES[event.category];
   const style = knownStyle ?? GOOGLE_PASS_STYLES.default!;
@@ -185,7 +185,7 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
     id: objectId,
     classId,
     state: "ACTIVE",
-    hexBackgroundColor: style.bg,
+    hexBackgroundColor: "#0a0a0a",
     cardTitle: {
       defaultValue: {
         language: "en-US",
@@ -231,6 +231,7 @@ export function buildGoogleWalletSaveUrl(input: GoogleWalletPassInput): string {
     barcode: {
       type: "QR_CODE",
       value: event.eventUrl,
+      alternateText: " ",
     },
     validTimeInterval: {
       start: { date: startIso },

@@ -155,10 +155,10 @@ test("returns 302 save link with GenericClass + GenericObject and verified JWT",
     },
   ]);
 
-  expect(genericObject.id).toMatch(/^3388000000023179899\.ph-pass-7\.13-[0-9a-f]{8}$/);
+  expect(genericObject.id).toMatch(/^3388000000023179899\.ph-pass-v2-7\.13-[0-9a-f]{8}$/);
   expect(genericObject.classId).toBe("3388000000023179899.ph-event-card-v1");
   expect(genericObject.state).toBe("ACTIVE");
-  expect(genericObject.hexBackgroundColor).toBe("#fdd34a");
+  expect(genericObject.hexBackgroundColor).toBe("#0a0a0a");
   expect(genericObject.cardTitle.defaultValue.value).toBe("Purdue Hackers");
   expect(genericObject.header.defaultValue.value).toBe("Hack Night 7.13");
   expect(genericObject.subheader.defaultValue.value).toBe("HIVE (BHEE 270/280)");
@@ -171,6 +171,7 @@ test("returns 302 save link with GenericClass + GenericObject and verified JWT",
   expect(genericObject.barcode).toEqual({
     type: "QR_CODE",
     value: "https://events.purduehackers.com/events/hack-night/7.13",
+    alternateText: " ",
   });
   expect(genericObject.linksModuleData.uris).toEqual([
     {
@@ -234,7 +235,7 @@ test("omits localhost logo and fallback hero on localhost origin", async () => {
   const [genericObject] = claims.payload.genericObjects;
   expect(genericObject.logo).toBeUndefined();
   expect(genericObject.heroImage).toBeUndefined();
-  expect(genericObject.id).toBe("3388000000023179899.ph-pass-7.13");
+  expect(genericObject.id).toBe("3388000000023179899.ph-pass-v2-7.13");
   expect(genericObject.textModulesData.find((m) => m.id === "guest")).toEqual({
     id: "guest",
     header: "HOST",
