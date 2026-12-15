@@ -6,6 +6,7 @@ import {
   type Profile, type StoredRsvp,
 } from "@/utilities/rsvpStorage";
 import { weekly } from "@/utilities/weekly";
+import { fetchAuthState, type PublicUser } from "@/utilities/authClient";
 import Dialog from "./Dialog";
 import { StarIcon2 } from "./icons/Icons";
 
@@ -70,11 +71,19 @@ export default function Rsvp({
   const [showForm, setShowForm] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [authConfigured, setAuthConfigured] = useState(false);
+  const [authUser, setAuthUser] = useState<PublicUser | null>(null);
+  const [serverRsvpId, setServerRsvpId] = useState<number | null>(null);
+  const [serverCanCancel, setServerCanCancel] = useState(false);
+  const [loginNext, setLoginNext] = useState("/my-events");
   // Branch swaps animate only when the user caused them. The hydration swap
   // (SSR form → remembered state) happens on every visit and stays instant.
   const [animateSwap, setAnimateSwap] = useState(false);
 
   useEffect(() => {
+    setLoginNext(window.location.pathname + window.location.search);
+    let stale = false;
+
     const savedProfile = readJson<Profile>(PROFILE_KEY);
     if (savedProfile?.email) {
       setProfile(savedProfile);
@@ -84,14 +93,72 @@ export default function Rsvp({
     const saved = readStoredRsvp(eventId);
     const current = saved?.email && saved.email !== savedProfile?.email ? null : saved;
     setGoing(current);
-    if (!series || !savedProfile?.email) return;
+
+    void fetchAuthState().then(async (state) => {
+      if (stale) return;
+      setAuthConfigured(state.configured);
+      setAuthUser(state.user);
+      if (state.user) {
+        const idProfile: Profile = {
+          email: state.user.email,
+          name: state.user.name,
+        };
+        setProfile(idProfile);
+        setEmail(state.user.email);
+        setName(state.user.name);
+        if (state.user.emailVerified) {
+          try {
+            const res = await fetch(`/api/me/rsvps?event=${encodeURIComponent(eventId)}`, {
+              credentials: "same-origin",
+            });
+            if (!stale && res.ok) {
+              const data = (await res.json()) as {
+                upcoming?: { rsvpId: number; canCancel: boolean; createdAt: string }[];
+                past?: { rsvpId: number; canCancel: boolean; createdAt: string }[];
+              };
+              const match = data.upcoming?.[0] ?? data.past?.[0];
+              if (match) {
+                setServerRsvpId(match.rsvpId);
+                setServerCanCancel(match.canCancel);
+                setGoing((prev) =>
+                  prev ?? {
+                    at: match.createdAt,
+                    email: state.user?.email,
+                  },
+                );
+              }
+            }
+          } catch {
+            // Fall back to local storage if server RSVP lookup fails
+          }
+        }
+      }
+    });
+
+    const onAuthChanged = () => {
+      setAuthUser(null);
+      setServerRsvpId(null);
+      setServerCanCancel(false);
+    };
+    window.addEventListener("ph:auth-changed", onAuthChanged);
+
+    if (!series || !savedProfile?.email) {
+      return () => {
+        stale = true;
+        window.removeEventListener("ph:auth-changed", onAuthChanged);
+      };
+    }
     const key = seriesKey(series.id, savedProfile.email);
     const token = readJson<string>(key);
-    if (!token) return;
+    if (!token) {
+      return () => {
+        stale = true;
+        window.removeEventListener("ph:auth-changed", onAuthChanged);
+      };
+    }
 
     // Recheck the list on each visit. A date may have been published, skipped
     // from another device, or withdrawn since the original signup.
-    let stale = false;
     setChecking(true);
     requestSeries(token, "status")
       .then((result) => {
@@ -114,7 +181,10 @@ export default function Rsvp({
         if (!stale) setMessage("Couldn't check recurring RSVPs. Refresh to try again.");
       })
       .finally(() => { if (!stale) setChecking(false); });
-    return () => { stale = true; };
+    return () => {
+      stale = true;
+      window.removeEventListener("ph:auth-changed", onAuthChanged);
+    };
   }, [eventId, series]);
 
   const submitRsvp = async (submitEmail: string, submitName: string) => {
@@ -182,13 +252,25 @@ export default function Rsvp({
   };
 
   const cancelRsvp = async () => {
-    if (!going?.cancelToken) return;
+    if (!going?.cancelToken && !(serverRsvpId && serverCanCancel)) return;
     setIsBusy(true);
     setMessage("");
     try {
-      await cancelDate(going.cancelToken);
+      if (going?.cancelToken) {
+        await cancelDate(going.cancelToken);
+      } else if (serverRsvpId) {
+        const res = await fetch("/api/me/rsvps/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ rsvpId: serverRsvpId }),
+        });
+        if (!res.ok) throw new Error("cancel failed");
+      }
       writeStoredRsvp(eventId, null);
       setGoing(null);
+      setServerRsvpId(null);
+      setServerCanCancel(false);
       setMessage(seriesToken
         ? "You skipped this date. Your other RSVPs are unchanged."
         : "You're off the list. Change of plans again? RSVP below."
@@ -357,7 +439,7 @@ export default function Rsvp({
           style={reveal(3)}
         >
           Can&apos;t make it anymore?{" "}
-          {going.cancelToken ? (
+          {going.cancelToken || (serverRsvpId && serverCanCancel) ? (
             <>
               <button
                 type="button"
@@ -372,16 +454,35 @@ export default function Rsvp({
           ) : (
             <>Use the link in your confirmation email.</>
           )}
+          {authUser && (
+            <>
+              {" "}
+              <a
+                href="/my-events"
+                className="underline underline-offset-4 text-yellow hover:text-white transition-colors duration-150"
+              >
+                Manage my events →
+              </a>
+            </>
+          )}
         </p>
         {statusMessage("text-left")}
       </div>
     );
   } else if (profile && !showForm) {
-    // Returning guest, not yet going: one click does it
+    // Returning guest (or signed-in Purdue Hackers ID), not yet going: one click does it
+    const isPhIdProfile = Boolean(
+      authUser && profile.email.toLowerCase() === authUser.email.toLowerCase(),
+    );
     content = (
       <div className={swapClass}>
         {askHeading}
         {seriesNote}
+        {isPhIdProfile && (
+          <p className="mb-3 font-pixel uppercase text-xs text-yellow text-center">
+            Signed in with Purdue Hackers ID ({authUser?.name})
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           {weeklyChoice}
           <button
@@ -392,17 +493,27 @@ export default function Rsvp({
           >
             {isBusy ? "Submitting..." : `RSVP as ${profile.email}`}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAlerts(false);
-              setShowForm(true);
-              setAnimateSwap(true);
-            }}
-            className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 text-center focus-visible:outline-yellow"
-          >
-            not you? use a different email →
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAlerts(false);
+                setShowForm(true);
+                setAnimateSwap(true);
+              }}
+              className="cursor-pointer font-subtext text-xs text-white/70 hover:text-white transition-colors duration-150 text-center focus-visible:outline-yellow"
+            >
+              not you? use a different email →
+            </button>
+            {authUser && (
+              <a
+                href="/my-events"
+                className="font-subtext text-xs text-yellow hover:text-white underline underline-offset-4 transition-colors duration-150"
+              >
+                My events →
+              </a>
+            )}
+          </div>
         </div>
         {statusMessage("text-center")}
       </div>
@@ -458,6 +569,14 @@ export default function Rsvp({
           >
             {isBusy ? "Submitting..." : "RSVP"}
           </button>
+          {authConfigured && !authUser && (
+            <a
+              href={`/api/auth/login?next=${encodeURIComponent(loginNext)}`}
+              className="mt-1 inline-flex items-center justify-center font-pixel uppercase text-xs text-yellow border-1 border-yellow/50 hover:border-yellow py-2 px-3 transition-colors duration-150 focus-visible:outline-yellow"
+            >
+              Sign in with Purdue Hackers ID to auto-fill →
+            </a>
+          )}
           {statusMessage("text-center")}
         </form>
       </div>
