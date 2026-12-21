@@ -28,6 +28,7 @@ interface RsvpProps {
   icsUrl: string;
   icsName: string;
   walletUrl?: string | undefined;
+  googleWalletUrl?: string | undefined;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -68,6 +69,7 @@ export default function Rsvp({
   icsUrl,
   icsName,
   walletUrl,
+  googleWalletUrl,
 }: RsvpProps) {
   const [alerts, setAlerts] = useState(false);
   const [email, setEmail] = useState("");
@@ -385,6 +387,10 @@ export default function Rsvp({
       ? walletUrl +
         (profile?.name ? `?guest=${encodeURIComponent(profile.name)}` : "")
       : undefined;
+    const googleWalletHref = googleWalletUrl
+      ? googleWalletUrl +
+        (profile?.name ? `?guest=${encodeURIComponent(profile.name)}` : "")
+      : undefined;
     content = (
       <div>
         <div
@@ -451,6 +457,16 @@ export default function Rsvp({
           {walletHref && (
             <a href={walletHref} className={GHOST_BUTTON}>
               ⌾ Apple Wallet
+            </a>
+          )}
+          {googleWalletHref && (
+            <a
+              href={googleWalletHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={GHOST_BUTTON}
+            >
+              ⌾ Google Wallet
             </a>
           )}
           <button type="button" onClick={inviteFriend} className={GHOST_BUTTON}>
