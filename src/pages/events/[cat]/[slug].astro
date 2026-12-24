@@ -3,6 +3,8 @@ export const prerender = false;
 
 import { format } from "date-fns";
 import { getCategorySlug, getEventEnd, getLocalizedEventTimes, getSemesterFromDate, getCategoryColor, getCategoryBadgeClasses, getOptimizedImageUrl } from "@/utilities/helpers";
+import { eventCanonicalPath, eventCanonicalUrl, eventMetaDescription, eventPageTitle, toAbsoluteUrl } from "@/utilities/seo";
+import { CMS_URL, SITE_URL } from "@/utilities/constants";
 
 import Layout from "@/layouts/Layout.astro";
 import SlugLayout from "@/layouts/SlugLayout.astro";
@@ -20,7 +22,6 @@ import SocialMetaTags from "@/layouts/components/SocialMetaTags.astro";
 import EventJsonLd from "@/layouts/components/EventJsonLd.astro";
 
 import type { EventType, PayloadResponse } from "@/types";
-import { CMS_URL } from "@/utilities/constants";
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical';
 import { convertLexicalToHTMLAsync } from '@payloadcms/richtext-lexical/html-async';
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext';
@@ -65,8 +66,13 @@ const {
 } = getLocalizedEventTimes(event);
 
 // Generate calendar links
-const eventCategorySlug = getCategorySlug(event.eventType);
-const eventPageUrl = new URL(`/events/${eventCategorySlug}/${event.slug}`, Astro.url.origin).toString();
+const eventPagePath = eventCanonicalPath(event);
+const eventPageUrl = eventCanonicalUrl(event);
+const pageTitle = eventPageTitle(event.name);
+const pageDescription = eventMetaDescription(event, descriptionPlaintext);
+const absoluteImageUrl = imageThumbnail
+  ? toAbsoluteUrl(imageThumbnail, SITE_URL)
+  : undefined;
 const icsUrl = new URL(`/api/events.ics`, Astro.url.origin);
 icsUrl.searchParams.set("slug", event.slug);
 
@@ -90,14 +96,15 @@ outlookCalendarUrl.searchParams.set("enddt", eventEnd.toISOString());
 if (event.location_name) outlookCalendarUrl.searchParams.set("location", event.location_name);
 outlookCalendarUrl.searchParams.set("body", eventPageUrl);
 ---
-<Layout canonicalPath={`/events/${eventCategorySlug}/${event.slug}`}>
+<Layout canonicalPath={eventPagePath} title={pageTitle} description={pageDescription}>
   <SocialMetaTags
     slot="social"
-    title={`${event.name} - Events - Purdue Hackers`}
-    description={`${localizedStartTime} – ${localizedEndTime} ET on ${format(localizedStart, "EEEE, MMMM do, yyyy")}${event.location_name ? ` @ ${event.location_name}` : ""}\n\n${descriptionPlaintext}`}
-    imageUrl={imageThumbnail}
+    title={pageTitle}
+    description={pageDescription}
+    imageUrl={absoluteImageUrl}
+    url={eventPageUrl}
   />
-  <EventJsonLd slot="social" name={event.name} startDate={event.start} endDate={event.end ?? null} locationName={event.location_name} imageUrl={imageThumbnail} description={descriptionPlaintext} url={eventPageUrl} />
+  <EventJsonLd slot="social" event={event} imageUrl={absoluteImageUrl} description={descriptionPlaintext} />
   <SlugLayout>
     <div
       class="w-full h-full min-h-screen overflow-clip flex flex-col md:flex-row items-stretch justify-center border-b-2 bg-card-light dark:bg-zinc-900 md:dark:bg-black bg-grid [--grid-size:100px] [--grid-color:rgba(0,0,0,0.5)] dark:[--grid-color:rgba(255,255,255,0.5)]"

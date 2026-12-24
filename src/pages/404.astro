@@ -4,8 +4,8 @@ import SocialMetaTags from "@/layouts/components/SocialMetaTags.astro";
 
 Astro.response.status = 404;
 ---
-<Layout>
-  <SocialMetaTags slot="social" title="404 - Page not found" description="" />
+<Layout title="404 - Page not found" description="This page could not be found.">
+  <SocialMetaTags slot="social" title="404 - Page not found" description="This page could not be found." />
   <div
     class="min-h-screen overflow-hidden flex flex-col"
   >

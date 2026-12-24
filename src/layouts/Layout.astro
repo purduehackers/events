@@ -13,12 +13,22 @@ import departureMonoWoff2 from "@/assets/fonts/DepartureMono-Regular.woff2?url";
 import logoImg from "@/../public/glider.svg";
 import { getImage } from "astro:assets";
 import SocialMetaTags from "./components/SocialMetaTags.astro";
+import {
+    DEFAULT_PAGE_DESCRIPTION,
+    DEFAULT_PAGE_TITLE,
+} from "@/utilities/seo";
 
 interface Props {
     canonicalPath?: string;
+    title?: string;
+    description?: string;
 }
 
-const { canonicalPath } = Astro.props;
+const {
+    canonicalPath,
+    title = DEFAULT_PAGE_TITLE,
+    description = DEFAULT_PAGE_DESCRIPTION,
+} = Astro.props;
 
 const appleTouchIcon = await getImage({
     src: logoImg,
@@ -33,8 +43,6 @@ const canonicalUrl = new URL(
     canonicalPath ?? Astro.url.pathname,
     Astro.site ?? Astro.url.origin,
 ).toString();
-
-const title = "Events - Purdue Hackers";
 ---
 
 <!doctype html>
@@ -49,7 +57,7 @@ const title = "Events - Purdue Hackers";
         <link rel="alternate" type="application/rss+xml" title="Purdue Hackers Events" href="/rss.xml" />
         <meta name="generator" content={Astro.generator} />
         <slot name="social">
-          <SocialMetaTags title={title} description="Check out all the events we host!" />
+          <SocialMetaTags title={title} description={description} url={canonicalUrl} />
         </slot>
         <title>{title}</title>
 
