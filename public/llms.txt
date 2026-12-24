@@ -1,9 +1,14 @@
 # Purdue Hackers Events
 
-> events.purduehackers.com — the events site of Purdue Hackers, a community of
-> students who build cool things together. Weekly Hack Nights (Fridays 8pm ET,
-> Bechtel Center), workshops, and shows, archived with photos back to Spring 2022.
-> All events are free. No accounts, no tracking.
+> Event calendar for Purdue Hackers, a student-run hacker community at Purdue University since 2013. Weekly Hack Night is Fridays at 8pm ET in the HIVE (BHEE 270/280). The site also lists workshops, shows, and an archive with photos back to Spring 2022. All events are free.
+
+## Purdue Hackers
+
+- Main site: https://www.purduehackers.com/
+- Discord: https://discord.gg/phack
+- Discord members: 3,000+
+- Hack Night: 120+ people building every Friday in the HIVE (BHEE 270/280)
+- Hack Night moved from the Bechtel Center to the HIVE on October 2, 2026
 
 ## Feeds
 
@@ -19,4 +24,4 @@
 ## Source
 
 - Open source: https://github.com/purduehackers/events
-- The rest of us: https://purduehackers.com
+- Main site: https://www.purduehackers.com/

@@ -1,13 +1,20 @@
 ---
 import defaultOGImageRaw from "@/assets/og.png";
 import { getImage } from "astro:assets";
+import { SITE_URL } from "@/utilities/constants";
+import { toAbsoluteUrl } from "@/utilities/seo";
 
 interface Props {
   title: string;
   description: string;
   imageUrl?: string | undefined;
+  url?: string | undefined;
 }
-const { title, description, imageUrl } = Astro.props;
+const { title, description, imageUrl, url } = Astro.props;
+
+const pageUrl =
+  url ??
+  new URL(Astro.url.pathname, Astro.site ?? SITE_URL).toString();
 
 const ogImageOptions = {
   src: defaultOGImageRaw,
@@ -16,19 +23,26 @@ const ogImageOptions = {
   format: "png",
 };
 const defaultOpenGraphImage = await getImage(ogImageOptions);
-const defaultOpenGraphImageUrl = new URL(defaultOpenGraphImage.src, Astro.url);
-
+const defaultOpenGraphImageUrl = toAbsoluteUrl(
+  defaultOpenGraphImage.src,
+  Astro.site?.toString() ?? SITE_URL,
+);
+const absoluteImageUrl = imageUrl
+  ? toAbsoluteUrl(imageUrl, Astro.site?.toString() ?? SITE_URL)
+  : undefined;
 ---
 
+<meta name="description" content={description} />
+
 {/* OpenGraph tags (https://ogp.me) */}
-<meta property="og:url" content={Astro.url} />
+<meta property="og:url" content={pageUrl} />
 <meta property="og:type" content="website" />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-{imageUrl ? (
-  <meta property="og:image" content={imageUrl} />
+{absoluteImageUrl ? (
+  <meta property="og:image" content={absoluteImageUrl} />
 ) : (
-  <meta property="og:image:url" content={defaultOpenGraphImageUrl} />
+  <meta property="og:image" content={defaultOpenGraphImageUrl} />
   <meta property="og:image:type" content={`image/${ogImageOptions.format}`} />
   <meta property="og:image:width" content={ogImageOptions.width.toString()} />
   <meta property="og:image:height" content={ogImageOptions.height.toString()} />
@@ -38,9 +52,9 @@ const defaultOpenGraphImageUrl = new URL(defaultOpenGraphImage.src, Astro.url);
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@purduehackers" />
 <meta name="twitter:creator" content="@purduehackers" />
-<meta name="twitter:url" content={Astro.url} />
+<meta name="twitter:url" content={pageUrl} />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
-{imageUrl
-  ? <meta name="twitter:image" content={imageUrl} />
+{absoluteImageUrl
+  ? <meta name="twitter:image" content={absoluteImageUrl} />
   : <meta name="twitter:image" content={defaultOpenGraphImageUrl} />}
