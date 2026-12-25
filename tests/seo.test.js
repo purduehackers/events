@@ -178,7 +178,14 @@ describe("crawler files", () => {
   test("llms.txt uses the current Hack Night location and Discord invite", () => {
     const llms = readFileSync(resolve("public/llms.txt"), "utf8");
     expect(llms).toContain("HIVE (BHEE 270/280)");
+    expect(llms).toContain("465 Northwestern Ave, West Lafayette, IN 47907");
+    expect(llms).toContain("120+");
+    expect(llms).toContain("3,000+");
     expect(llms).toContain("https://discord.gg/phack");
+    expect(llms).toContain("https://makerspace.purduehackers.com");
+    expect(llms).toContain("https://grants.purduehackers.com");
+    expect(llms).toContain("The Afterhours Foundation, Inc.");
+    expect(llms).toContain("phackers@purdue.edu");
     expect(llms).toContain("https://www.purduehackers.com/");
     expect(llms).not.toContain("Bechtel Center),");
     expect(llms).not.toMatch(/Weekly Hack Nights \(Fridays 8pm ET,\s*Bechtel Center\)/);

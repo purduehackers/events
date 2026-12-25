@@ -1,14 +1,23 @@
 # Purdue Hackers Events
 
-> Event calendar for Purdue Hackers, a student-run hacker community at Purdue University since 2013. Weekly Hack Night is Fridays at 8pm ET in the HIVE (BHEE 270/280). The site also lists workshops, shows, and an archive with photos back to Spring 2022. All events are free.
+> Event calendar for Purdue Hackers, a student-run hacker community at Purdue University founded in 2013 and managed by The Afterhours Foundation, Inc. (501(c)(3) nonprofit). Weekly Hack Night is Fridays at 8 PM with 120+ builders in the HIVE (BHEE 270/280), Electrical Engineering Building, 465 Northwestern Ave, West Lafayette, IN 47907. The site also lists workshops, shows, and an archive with photos back to Spring 2022. All events are free.
 
 ## Purdue Hackers
 
 - Main site: https://www.purduehackers.com/
 - Discord: https://discord.gg/phack
 - Discord members: 3,000+
-- Hack Night: 120+ people building every Friday in the HIVE (BHEE 270/280)
-- Hack Night moved from the Bechtel Center to the HIVE on October 2, 2026
+- Contact: phackers@purdue.edu
+- Organization: Student-run hacker community at Purdue University founded in 2013, managed by The Afterhours Foundation, Inc. (501(c)(3) nonprofit)
+- Hack Night: 120+ builders every Friday night at 8 PM
+- Venue (since October 2, 2026): HIVE (BHEE 270/280), Electrical Engineering Building, 465 Northwestern Ave, West Lafayette, IN 47907
+- Hack Night moved from the Bechtel Innovation Design Center to the HIVE on October 2, 2026
+
+## Programs
+
+- The Makerspace (BHEE 280N): https://makerspace.purduehackers.com
+- µgrants: https://grants.purduehackers.com
+- The Show: BENTO, spill, BURST
 
 ## Feeds
 
