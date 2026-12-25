@@ -64,16 +64,34 @@ describe("event SEO helpers", () => {
 
     expect(jsonLd["@type"]).toBe("Event");
     expect(jsonLd.name).toBe("Hack Night 7.13");
-    expect(jsonLd.startDate).toBe(sampleEvent.start);
-    expect(jsonLd.endDate).toBe(sampleEvent.end);
+    expect(jsonLd.startDate).toBe("2027-01-15T20:00:00-05:00");
+    expect(jsonLd.endDate).toBe("2027-01-16T02:00:00-05:00");
+    expect(jsonLd.eventStatus).toBe("https://schema.org/EventScheduled");
+    expect(jsonLd.eventAttendanceMode).toBe(
+      "https://schema.org/OfflineEventAttendanceMode",
+    );
     expect(jsonLd.url).toBe(
       "https://events.purduehackers.com/events/hack-night/7.13",
     );
+    expect(jsonLd.description).toBe("Weekly Hack Night in the HIVE.");
     expect(jsonLd.organizer).toEqual({
       "@type": "Organization",
       name: "Purdue Hackers",
       url: ORGANIZATION_URL,
     });
+    expect(jsonLd.performer).toEqual({
+      "@type": "Organization",
+      name: "Purdue Hackers",
+      url: ORGANIZATION_URL,
+    });
+    expect(jsonLd.offers).toEqual({
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      url: "https://events.purduehackers.com/events/hack-night/7.13",
+    });
+    expect(jsonLd.isAccessibleForFree).toBe(true);
     expect(jsonLd.location).toMatchObject({
       "@type": "Place",
       name: "HIVE (BHEE 270/280)",
@@ -81,6 +99,19 @@ describe("event SEO helpers", () => {
     expect(jsonLd.image).toEqual([
       "https://cms.purduehackers.com/api/media/file/poster.png",
     ]);
+  });
+
+  test("uses a Luma registration URL for offers when the event has one", () => {
+    const jsonLd = buildEventJsonLd({
+      event: {
+        ...sampleEvent,
+        luma_url: "https://luma.com/52wue3d4",
+      },
+    });
+    expect(jsonLd.offers).toMatchObject({
+      url: "https://luma.com/52wue3d4",
+      price: "0",
+    });
   });
 
   test("marks virtual events as online", () => {
@@ -99,6 +130,41 @@ describe("event SEO helpers", () => {
       "@type": "VirtualLocation",
       url: "https://purdue.zoom.us/j/123",
     });
+  });
+
+  test("omits placeholder venue names and still emits a Place from the map URL", () => {
+    const jsonLd = buildEventJsonLd({
+      event: {
+        ...sampleEvent,
+        location_name: "RSVP to see location",
+        location_url: "https://maps.app.goo.gl/example",
+      },
+    });
+    expect(jsonLd.location).toEqual({
+      "@type": "Place",
+      url: "https://maps.app.goo.gl/example",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "West Lafayette",
+        addressRegion: "IN",
+        addressCountry: "US",
+      },
+    });
+  });
+
+  test("emits a Place when only a map URL is available", () => {
+    const jsonLd = buildEventJsonLd({
+      event: {
+        ...sampleEvent,
+        location_name: "",
+        location_url: "https://goo.gl/maps/example",
+      },
+    });
+    expect(jsonLd.location).toMatchObject({
+      "@type": "Place",
+      url: "https://goo.gl/maps/example",
+    });
+    expect(jsonLd.location.name).toBeUndefined();
   });
 
   test("resolves relative image paths against the events origin", () => {
