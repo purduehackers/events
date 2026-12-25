@@ -174,6 +174,23 @@ describe("event SEO helpers", () => {
   });
 });
 
+describe("shared layout links", () => {
+  test("footer links to The Makerspace and keeps current venue names", () => {
+    const footer = readFileSync(resolve("src/components/Footer.astro"), "utf8");
+    const layout = readFileSync(resolve("src/layouts/Layout.astro"), "utf8");
+    const navbar = readFileSync(resolve("src/components/Navbar.astro"), "utf8");
+
+    expect(footer).toContain("https://makerspace.purduehackers.com");
+    expect(footer).toContain("The Makerspace");
+    expect(footer).not.toContain("HIVE Makerspace");
+    expect(footer).not.toContain("Bechtel");
+    expect(layout).not.toContain("HIVE Makerspace");
+    expect(layout).not.toContain("Bechtel");
+    expect(navbar).not.toContain("HIVE Makerspace");
+    expect(navbar).not.toContain("Bechtel");
+  });
+});
+
 describe("crawler files", () => {
   test("llms.txt uses the current Hack Night location and Discord invite", () => {
     const llms = readFileSync(resolve("public/llms.txt"), "utf8");
