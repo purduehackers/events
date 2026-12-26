@@ -8,9 +8,8 @@ import { isWalletConfigured } from "@/utilities/wallet-config";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 ---
-<Layout canonicalPath="/my-events">
+<Layout noindex title="My events | Purdue Hackers">
   <Fragment slot="social">
-    <meta name="robots" content="noindex" />
     <meta name="description" content="Manage your Purdue Hackers event RSVPs and view past events." />
   </Fragment>
   <SlugLayout>

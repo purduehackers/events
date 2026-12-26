@@ -31,8 +31,8 @@ const jsonLd = buildEventJsonLd({
   imageUrl: resolvedImageUrl,
 });
 
-// Escaping "</script" keeps event content from terminating the script block
-const json = JSON.stringify(jsonLd).replaceAll("</script", "<\\/script");
+// A mixed-case script end tag in CMS text must stay inside the JSON string.
+const json = JSON.stringify(jsonLd).replaceAll("<", "\\u003c");
 ---
 
 <script is:inline type="application/ld+json" set:html={json} />

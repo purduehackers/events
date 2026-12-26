@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import legacyRedirects from "../src/legacy-redirects.mjs";
 
 import {
   ORGANIZATION_URL,
@@ -8,10 +9,12 @@ import {
   eventCanonicalUrl,
   eventMetaDescription,
   eventPageTitle,
+  eventDescriptionContent,
   isVirtualLocation,
   toAbsoluteUrl,
 } from "../src/utilities/seo.ts";
 
+const beforeEvent = new Date("2027-01-01T00:00:00Z");
 const sampleEvent = {
   id: "1",
   name: "Hack Night 7.13",
@@ -31,9 +34,24 @@ const sampleEvent = {
 
 describe("event SEO helpers", () => {
   test("builds a specific event page title", () => {
-    expect(eventPageTitle("Hack Night 7.13")).toBe(
+    expect(eventPageTitle(sampleEvent)).toBe(
       "Hack Night 7.13 | Purdue Hackers Events",
     );
+  });
+
+  test("distinguishes returning events using the West Lafayette date", () => {
+    const workshop = { ...sampleEvent, name: "Sound Galaxy Workshop", eventType: "workshop" };
+    expect(eventPageTitle(workshop)).toBe("Sound Galaxy Workshop (Jan 15, 2027) | Purdue Hackers Events");
+    expect(eventPageTitle({ ...workshop, name: "Spring 2027 Callout" })).toBe("Spring 2027 Callout | Purdue Hackers Events");
+  });
+
+  test("nests rich text headings below the title without changing CMS content", () => {
+    const children = [{ type: "heading", tag: "h1" }, { type: "heading", tag: "h2" }, { type: "paragraph" }];
+    const content = { root: { children } };
+    const nested = eventDescriptionContent(content);
+    expect(nested.root.children.map((node) => node.tag)).toEqual(["h2", "h3", undefined]);
+    expect(children[0].tag).toBe("h1");
+    expect(eventDescriptionContent(nested)).toBe(nested);
   });
 
   test("builds a canonical event URL on the events site", () => {
@@ -57,6 +75,7 @@ describe("event SEO helpers", () => {
 
   test("emits Event JSON-LD with the Purdue Hackers organization URL", () => {
     const jsonLd = buildEventJsonLd({
+      now: beforeEvent,
       event: sampleEvent,
       description: "Weekly Hack Night in the HIVE.",
       imageUrl: "https://cms.purduehackers.com/api/media/file/poster.png",
@@ -76,11 +95,13 @@ describe("event SEO helpers", () => {
     expect(jsonLd.description).toBe("Weekly Hack Night in the HIVE.");
     expect(jsonLd.organizer).toEqual({
       "@type": "Organization",
+      "@id": "https://www.purduehackers.com/#organization",
       name: "Purdue Hackers",
       url: ORGANIZATION_URL,
     });
     expect(jsonLd.performer).toEqual({
       "@type": "Organization",
+      "@id": "https://www.purduehackers.com/#organization",
       name: "Purdue Hackers",
       url: ORGANIZATION_URL,
     });
@@ -103,6 +124,7 @@ describe("event SEO helpers", () => {
 
   test("uses a Luma registration URL for offers when the event has one", () => {
     const jsonLd = buildEventJsonLd({
+      now: beforeEvent,
       event: {
         ...sampleEvent,
         luma_url: "https://luma.com/52wue3d4",
@@ -117,6 +139,7 @@ describe("event SEO helpers", () => {
   test("marks virtual events as online", () => {
     expect(isVirtualLocation("Virtual (Zoom)")).toBe(true);
     const jsonLd = buildEventJsonLd({
+      now: beforeEvent,
       event: {
         ...sampleEvent,
         location_name: "Virtual (Zoom)",
@@ -134,6 +157,7 @@ describe("event SEO helpers", () => {
 
   test("omits placeholder venue names and still emits a Place from the map URL", () => {
     const jsonLd = buildEventJsonLd({
+      now: beforeEvent,
       event: {
         ...sampleEvent,
         location_name: "RSVP to see location",
@@ -154,6 +178,7 @@ describe("event SEO helpers", () => {
 
   test("emits a Place when only a map URL is available", () => {
     const jsonLd = buildEventJsonLd({
+      now: beforeEvent,
       event: {
         ...sampleEvent,
         location_name: "",
@@ -223,5 +248,43 @@ describe("crawler files", () => {
     expect(robots).toContain(
       "Sitemap: https://events.purduehackers.com/sitemap.xml",
     );
+  });
+});
+
+describe("historical events and evergreen pages", () => {
+  test("only upcoming events offer registration", () => {
+    const past = buildEventJsonLd({ event: sampleEvent, now: new Date(sampleEvent.end) });
+    expect(past.offers).toBeUndefined();
+    expect(past.location.address.streetAddress).toBe("465 Northwestern Ave");
+    const moved = buildEventJsonLd({
+      event: { ...sampleEvent, location_name: "Lawson Commons" },
+      now: beforeEvent,
+    });
+    expect(moved.location.address.streetAddress).toBeUndefined();
+  });
+
+  test("guide and archive are linked from the site and its sitemap", () => {
+    for (const path of ["/hack-night", "/archive"]) {
+      expect(readFileSync("src/components/Footer.astro", "utf8")).toContain(`href="${path}"`);
+      expect(readFileSync("src/pages/sitemap.xml.ts", "utf8")).toContain(`"${path}"`);
+      expect(readFileSync(`src/pages${path}.astro`, "utf8")).toContain("eventCanonicalPath(event)");
+    }
+  });
+});
+
+describe("legacy event URLs", () => {
+  test("preserves unusual event numbers and routes each workshop to the right edition", () => {
+    expect(legacyRedirects["/hack-night-3111"]).toBe("/events/hack-night/3.11.1");
+    expect(legacyRedirects["/hack-night-30-beta"]).toBe("/events/hack-night/3.0-beta");
+    expect(legacyRedirects["/sound-galaxy-2022"]).toBe("/events/workshop/sound-galaxy-fall-2022");
+    expect(legacyRedirects["/sound-galaxy-workshop"]).toBe("/events/workshop/sound-galaxy-spring-2024");
+  });
+
+  test("only redirects exact flat paths directly to an event", () => {
+    for (const [old, target] of Object.entries(legacyRedirects)) {
+      expect(old).toMatch(/^\/[a-z0-9-]+$/);
+      expect(target).toMatch(/^\/events\/[^/]+\/[^/]+$/);
+      expect(legacyRedirects[target]).toBeUndefined();
+    }
   });
 });

@@ -18,6 +18,7 @@ const { index, hash, displayUrl, displaySrcset, alt, width, height, eager = fals
 ---
 
 <a
+    id={hash.slice(1)}
     href={hash}
     class:list={[
         "block w-full break-inside-avoid cursor-pointer mb-2 transition-transform duration-150 ease-snappy hover:scale-[1.02]",

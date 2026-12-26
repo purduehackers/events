@@ -20,12 +20,14 @@ import {
 
 interface Props {
     canonicalPath?: string;
+    noindex?: boolean;
     title?: string;
     description?: string;
 }
 
 const {
     canonicalPath,
+    noindex = false,
     title = DEFAULT_PAGE_TITLE,
     description = DEFAULT_PAGE_DESCRIPTION,
 } = Astro.props;
@@ -53,7 +55,7 @@ const canonicalUrl = new URL(
         <link rel="icon" type="image/svg" href="/glider.svg" />
         <link rel="apple-touch-icon" href={appleTouchIcon.src} />
         <link rel="preload" as="font" type="font/woff2" crossorigin href={departureMonoWoff2} />
-        <link rel="canonical" href={canonicalUrl} />
+        {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
         <link rel="alternate" type="application/rss+xml" title="Purdue Hackers Events" href="/rss.xml" />
         <meta name="generator" content={Astro.generator} />
         <slot name="social">

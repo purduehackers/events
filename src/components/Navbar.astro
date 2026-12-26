@@ -24,18 +24,19 @@ const learnMoreBg = variant === "solid" ? "bg-card-light" : "bg-white";
     <div class="w-full px-2 md:px-3 mx-auto flex justify-between items-center sm:grid sm:grid-cols-3">
         {
             isSubPage ? (
-                <button
-                    type="button"
+                <a
+                    href="/"
                     id="navbar-back"
                     class="cursor-pointer justify-self-start flex items-center gap-x-2 uppercase text-sm font-pixel"
                 >
                     {"<<"}{" "}
                     <span>All Events</span>
-                </button>
+                </a>
             ) : (
                 <a
                     class="h-fit self-center justify-self-start"
-                    href="https://purduehackers.com"
+                    href="https://www.purduehackers.com/"
+                    aria-label="Purdue Hackers home"
                     target="_blank"
                     rel="noreferrer"
                 >
@@ -45,7 +46,7 @@ const learnMoreBg = variant === "solid" ? "bg-card-light" : "bg-white";
         }
 
         <div class="flex gap-2 justify-center">
-            <a href="https://purduehackers.com" target="_blank" rel="noreferrer">
+            <a href="https://www.purduehackers.com/" target="_blank" rel="noreferrer">
                 <button
                     type="button"
                     class={`nav-scroll-btn cursor-pointer px-2 uppercase text-sm font-pixel font-normal text-black/80 dark:text-white/85 data-[scrolled=true]:text-white ${learnMoreBg} dark:bg-(--gray-900) data-[scrolled=true]:bg-transparent border-1 border-black/80 dark:border-white/85 data-[scrolled=true]:border-white rounded-sm`}
@@ -104,12 +105,16 @@ const learnMoreBg = variant === "solid" ? "bg-card-light" : "bg-white";
     );
     applyScrolled();
 
-    // Back button (sub-pages only)
-    document.getElementById("navbar-back")?.addEventListener("click", () => {
-        if (window.history.length > 1) {
-            window.history.back();
-        } else {
-            window.location.href = "/";
+    // Restore the calendar’s filters and scroll position on a return visit.
+    // Direct arrivals from search should go to the calendar, not leave the site.
+    document.getElementById("navbar-back")?.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (document.referrer && window.history.length > 1) {
+            const previous = new URL(document.referrer);
+            if (previous.origin === location.origin && previous.pathname === "/") {
+                event.preventDefault();
+                window.history.back();
+            }
         }
     });
 

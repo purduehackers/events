@@ -1,0 +1,101 @@
+---
+import { format } from "date-fns";
+import Layout from "@/layouts/Layout.astro";
+import SlugLayout from "@/layouts/SlugLayout.astro";
+import { fetchEventsFromCMS } from "@/utilities/cms";
+import { getLocalizedEventTimes } from "@/utilities/helpers";
+import { eventCanonicalPath } from "@/utilities/seo";
+import { DISCORD_URL } from "@/utilities/constants";
+
+export const prerender = false;
+
+const schedule = await fetchEventsFromCMS(new URLSearchParams({
+  "where[eventType][equals]": "hack-night",
+  "where[start][greater_than]": new Date().toISOString(),
+  sort: "start",
+  limit: "4",
+  depth: "0",
+  "select[name]": "true",
+  "select[slug]": "true",
+  "select[start]": "true",
+  "select[eventType]": "true",
+  "select[location_name]": "true",
+}));
+---
+<Layout
+  canonicalPath="/hack-night"
+  title="Hack Night at Purdue | Friday projects with Purdue Hackers"
+  description="Meet Purdue students building software, hardware, art and design projects on Friday nights. See the next Hack Night, where to go and what to bring."
+>
+  <SlugLayout>
+    <article class="mx-auto w-full max-w-3xl px-5 pt-20 pb-16 sm:px-10 sm:pt-28">
+      <a href="/" class="font-pixel text-sm uppercase">Purdue Hackers Events</a>
+      <h1 class="mt-5 mb-6 font-pixel text-5xl tracking-tight uppercase sm:text-7xl">Hack Night</h1>
+      <p class="text-xl text-pretty">
+        Hack Night is a free Friday night to work on a project with other people at
+        Purdue. Bring a half-built robot, a sketch, a bug you can’t track down, or
+        just yourself. Every major and experience level is welcome.
+      </p>
+
+      <section class="my-10 border-2 border-black bg-yellow px-5 py-6 text-black shadow-[6px_6px_0_var(--purple-700)] sm:px-7">
+        <h2 class="font-pixel text-xl uppercase">Next Hack Nights</h2>
+        {schedule?.docs.length ? (
+          <ul class="list-none p-0">
+            {schedule.docs.map(event => {
+              const { localizedStart } = getLocalizedEventTimes(event);
+              return (
+                <li class="border-b border-black/30 py-3 last:border-b-0">
+                  <a class="group block" href={eventCanonicalPath(event)}>
+                    <span class="font-bold underline group-hover:decoration-2">{event.name}</span>
+                    <time class="sm:float-right block" datetime={event.start}>
+                      {format(localizedStart, "EEE, MMM d, yyyy · h:mm a")} ET
+                    </time>
+                    {event.location_name && <span class="block text-sm">{event.location_name}</span>}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <p class="mt-2 text-sm">Choose a date for directions and the RSVP.</p>
+        ) : (
+          <p class="mt-3">
+            {schedule ? "No upcoming dates have been posted yet." : "We couldn’t load the schedule."}
+            {" "}<a class="underline" href="/">Check the events calendar</a> before you head over.
+          </p>
+        )}
+      </section>
+
+      <div class="prose prose-lg dark:prose-invert max-w-none">
+        <h2>Where do I go?</h2>
+        <p>
+          We usually meet at 8 p.m. Eastern on Fridays in the{" "}
+          <a href="https://engineering.purdue.edu/HIVE">HIVE</a>, rooms 270 and 280
+          in Brown Family Hall (BHEE), 465 Northwestern Ave, West Lafayette.
+          Check the listing for your date in case we’re in a different room.
+        </p>
+        <h2>What happens on my first Friday?</h2>
+        <p>
+          Find an open seat, introduce yourself and ask your neighbor what they’re
+          building. You can work on your own project, ask for a second pair of eyes,
+          or find a teammate. There’s no application or assigned project.
+          Pick something small to try in one night. You can come back next week
+          and keep working on it.
+        </p>
+        <p>
+          Want ideas? See <a href="https://ships.purduehackers.com/">what people have shipped</a>{" "}
+          or <a href="https://blog.purduehackers.com/posts/how-we-cracked-demos">how we run demos</a>.
+          If you have a question before you come, <a href={DISCORD_URL}>ask in Discord</a>.
+        </p>
+        <h2>Can I build hardware?</h2>
+        <p>
+          Yes. For soldering and 3D printing, check{" "}
+          <a href="https://makerspace.purduehackers.com/">The Makerspace’s equipment and staffed hours</a>.
+          The shop is inside the HIVE in BHEE 280N. An organizer must be present
+          to use it, even during Hack Night. If parts are holding you up, see{" "}
+          <a href="https://grants.purduehackers.com/">µgrants for student projects</a>.
+        </p>
+        <p><a href="/archive">Browse past Hack Nights and workshops</a></p>
+      </div>
+    </article>
+  </SlugLayout>
+</Layout>
