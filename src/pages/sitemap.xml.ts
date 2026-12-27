@@ -31,7 +31,7 @@ export const GET: APIRoute = async () => {
     }
 
     const urls = [
-        ...["/", "/hack-night", "/archive"].map(path => `  <url><loc>${SITE}${path}</loc></url>`),
+        `  <url><loc>${SITE}/</loc></url>`,
         ...data.docs.map((event) => {
             const loc = eventCanonicalUrl(event);
             const lastmod = event.updatedAt

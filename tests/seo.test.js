@@ -263,12 +263,11 @@ describe("historical events and evergreen pages", () => {
     expect(moved.location.address.streetAddress).toBeUndefined();
   });
 
-  test("guide and archive are linked from the site and its sitemap", () => {
-    for (const path of ["/hack-night", "/archive"]) {
-      expect(readFileSync("src/components/Footer.astro", "utf8")).toContain(`href="${path}"`);
-      expect(readFileSync("src/pages/sitemap.xml.ts", "utf8")).toContain(`"${path}"`);
-      expect(readFileSync(`src/pages${path}.astro`, "utf8")).toContain("eventCanonicalPath(event)");
-    }
+  test("the public sitemap uses the same canonical URLs as event pages", () => {
+    const sitemap = readFileSync("src/pages/sitemap.xml.ts", "utf8");
+    expect(sitemap).toContain("eventCanonicalUrl(event)");
+    expect(sitemap).toContain("fetchEventsFromCMS(params)");
+    expect(sitemap).toContain("status: 503");
   });
 });
 

@@ -250,13 +250,6 @@ outlookCalendarUrl.searchParams.set("body", eventPageUrl);
             <Description>
               <div set:html={descriptionHTML} />
             </Description>
-            {event.eventType === "hack-night" && (
-              <p class="mt-5 font-subtext text-lg">
-                <a class="text-yellow underline underline-offset-4" href="/hack-night">
-                  {isUpcoming ? "First Hack Night? Here’s what to expect" : "See upcoming Hack Nights and where to go"}
-                </a>
-              </p>
-            )}
           </div>
 
           {/* Where to go matters before the event, not after it */}

@@ -27,8 +27,6 @@
 
 ## Pages
 
-- Hack Night guide and upcoming dates: https://events.purduehackers.com/hack-night
-- Past event archive: https://events.purduehackers.com/archive
 - Event pages live at /events/<category>/<slug> (categories: hack-night, workshop, show, and friends)
 - The home page lists upcoming and past events, grouped by academic semester
 
