@@ -2,7 +2,7 @@ export const prerender = false;
 
 import type { APIRoute } from "astro";
 import { fetchEventsFromCMS } from "@/utilities/cms";
-import { getCategorySlug } from "@/utilities/helpers";
+import { eventCanonicalUrl } from "@/utilities/seo";
 import { SITE_URL as SITE } from "@/utilities/constants";
 
 function xmlEscape(value: string): string {
@@ -24,13 +24,16 @@ export const GET: APIRoute = async () => {
     });
     const data = await fetchEventsFromCMS(params);
     if (!data) {
-        return new Response("Failed to build sitemap", { status: 500 });
+        return new Response("Event sitemap temporarily unavailable", {
+            status: 503,
+            headers: { "Cache-Control": "no-store", "Retry-After": "300" },
+        });
     }
 
     const urls = [
-        `  <url>\n    <loc>${SITE}/</loc>\n    <changefreq>weekly</changefreq>\n  </url>`,
+        `  <url><loc>${SITE}/</loc></url>`,
         ...data.docs.map((event) => {
-            const loc = `${SITE}/events/${getCategorySlug(event.eventType)}/${event.slug}`;
+            const loc = eventCanonicalUrl(event);
             const lastmod = event.updatedAt
                 ? `\n    <lastmod>${new Date(event.updatedAt).toISOString()}</lastmod>`
                 : "";

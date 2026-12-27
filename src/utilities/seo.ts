@@ -8,8 +8,8 @@ import {
   truncate,
 } from "@/utilities/helpers";
 
-export const DEFAULT_PAGE_TITLE = "Events - Purdue Hackers";
-export const DEFAULT_PAGE_DESCRIPTION = "Check out all the events we host!";
+export const DEFAULT_PAGE_TITLE = "Purdue Hackers Events | Hack Nights, workshops and shows";
+export const DEFAULT_PAGE_DESCRIPTION = "Find upcoming Hack Nights, workshops and student project showcases at Purdue. See dates, places and RSVPs, or browse photos from past events.";
 export const ORGANIZATION_NAME = "Purdue Hackers";
 export const ORGANIZATION_URL = "https://www.purduehackers.com/";
 export const EVENT_TIME_ZONE = "America/Indiana/Indianapolis";
@@ -28,8 +28,25 @@ export function toAbsoluteUrl(url: string, base: string = SITE_URL): string {
   return new URL(url, base).toString();
 }
 
-export function eventPageTitle(eventName: string): string {
-  return `${eventName} | Purdue Hackers Events`;
+export function eventPageTitle(event: Pick<EventType, "name" | "start" | "eventType">): string {
+  // Distinguish repeat workshops without adding a date to numbered Hack Nights.
+  const alreadyDated = /\b20\d{2}\b/.test(event.name);
+  const date = getCategorySlug(event.eventType) === "hack-night" || alreadyDated
+    ? ""
+    : " (" + format(new TZDate(event.start, EVENT_TIME_ZONE), "MMM d, yyyy") + ")";
+  return `${event.name}${date} | Purdue Hackers Events`;
+}
+
+// Keep the event name as the page heading when an editor starts the description with H1.
+export function eventDescriptionContent(data: EventType["description"]) {
+  const blocks = data.root.children;
+  if (!blocks.some((block) => block.type === "heading" && "tag" in block && block.tag === "h1")) return data;
+  const children = blocks.map((block) => {
+    if (block.type !== "heading" || !("tag" in block) || typeof block.tag !== "string") return block;
+    if (!/^h[1-5]$/.test(block.tag)) return block;
+    return { ...block, tag: "h" + (Number(block.tag[1]) + 1) };
+  });
+  return { ...data, root: { ...data.root, children } };
 }
 
 export function eventCanonicalPath(event: Pick<EventType, "eventType" | "slug">): string {
@@ -90,6 +107,7 @@ function httpUrl(value?: string | null): string | undefined {
 function purdueHackersOrganization() {
   return {
     "@type": "Organization",
+    "@id": `${ORGANIZATION_URL}#organization`,
     name: ORGANIZATION_NAME,
     url: ORGANIZATION_URL,
   };
@@ -99,6 +117,7 @@ export function buildEventJsonLd(options: {
   event: EventType;
   description?: string | null;
   imageUrl?: string | null;
+  now?: Date;
 }): Record<string, unknown> {
   const { event, description, imageUrl } = options;
   const url = eventCanonicalUrl(event);
@@ -112,6 +131,7 @@ export function buildEventJsonLd(options: {
     locationName && !isPlaceholderLocationName(locationName)
       ? locationName
       : undefined;
+  const registrationOpen = Date.parse(event.start) > (options.now ?? new Date()).getTime();
   const offerUrl = httpUrl(event.luma_url) ?? url;
 
   const location = virtual
@@ -126,6 +146,9 @@ export function buildEventJsonLd(options: {
           ...(locationUrl ? { url: locationUrl } : {}),
           address: {
             "@type": "PostalAddress",
+            ...(physicalName && /\bHIVE\b.*\bBHEE\b/i.test(physicalName)
+              ? { streetAddress: "465 Northwestern Ave", postalCode: "47907" }
+              : {}),
             addressLocality: "West Lafayette",
             addressRegion: "IN",
             addressCountry: "US",
@@ -136,6 +159,7 @@ export function buildEventJsonLd(options: {
   return {
     "@context": "https://schema.org",
     "@type": "Event",
+    "@id": `${url}#event`,
     name: event.name,
     startDate: toEventJsonLdDate(event.start),
     ...(event.end ? { endDate: toEventJsonLdDate(event.end) } : {}),
@@ -150,12 +174,14 @@ export function buildEventJsonLd(options: {
     performer: purdueHackersOrganization(),
     url,
     isAccessibleForFree: true,
-    offers: {
-      "@type": "Offer",
-      price: "0",
-      priceCurrency: "USD",
-      availability: "https://schema.org/InStock",
-      url: offerUrl,
-    },
+    ...(registrationOpen && {
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        url: offerUrl,
+      },
+    }),
   };
 }

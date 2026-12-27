@@ -3,8 +3,8 @@ export const prerender = false;
 
 import { format } from "date-fns";
 import { getCategorySlug, getEventEnd, getLocalizedEventTimes, getSemesterFromDate, getCategoryColor, getCategoryBadgeClasses, getOptimizedImageUrl } from "@/utilities/helpers";
-import { eventCanonicalPath, eventCanonicalUrl, eventMetaDescription, eventPageTitle, toAbsoluteUrl } from "@/utilities/seo";
-import { CMS_URL, SITE_URL } from "@/utilities/constants";
+import { eventCanonicalPath, eventCanonicalUrl, eventMetaDescription, eventDescriptionContent, eventPageTitle, toAbsoluteUrl } from "@/utilities/seo";
+import { SITE_URL } from "@/utilities/constants";
 
 import Layout from "@/layouts/Layout.astro";
 import SlugLayout from "@/layouts/SlugLayout.astro";
@@ -21,8 +21,7 @@ import { isGoogleWalletConfigured, isWalletConfigured } from "@/utilities/wallet
 import SocialMetaTags from "@/layouts/components/SocialMetaTags.astro";
 import EventJsonLd from "@/layouts/components/EventJsonLd.astro";
 
-import type { EventType, PayloadResponse } from "@/types";
-import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical';
+import { fetchEventsFromCMS } from "@/utilities/cms";
 import { convertLexicalToHTMLAsync } from '@payloadcms/richtext-lexical/html-async';
 import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintext';
 
@@ -32,15 +31,15 @@ const { cat, slug } = Astro.params;
 // custom types with spaces. The CMS enforces globally unique event slugs.
 const params = new URLSearchParams({
   "where[slug][equals]": slug ?? "",
-  "where[published][equals]": "true",
   limit: "1",
 });
-const res = await fetch(`${CMS_URL}/api/events?${params}`, {
-  headers: {
-    Authorization: `service-accounts API-Key ${import.meta.env.PAYLOAD_API_KEY}`,
-  },
-});
-const data: PayloadResponse<EventType> = await res.json();
+const data = await fetchEventsFromCMS(params);
+if (!data) {
+  return new Response("Event temporarily unavailable", {
+    status: 503,
+    headers: { "Cache-Control": "no-store", "Retry-After": "300" },
+  });
+}
 const event = data.docs[0];
 const category = cat?.toLowerCase();
 const legacyCategory = category === "workshops" ? "workshop" : category === "callouts" ? "callout" : category;
@@ -52,7 +51,7 @@ if (!event?.published || ![category, legacyCategory].includes(getCategorySlug(ev
 
 // Convert rich text once during build
 const descriptionHTML = await convertLexicalToHTMLAsync({
-  data: event.description as SerializedEditorState,
+  data: eventDescriptionContent(event.description),
 });
 const descriptionPlaintext = convertLexicalToPlaintext({ data: event.description });
 
@@ -68,7 +67,7 @@ const {
 // Generate calendar links
 const eventPagePath = eventCanonicalPath(event);
 const eventPageUrl = eventCanonicalUrl(event);
-const pageTitle = eventPageTitle(event.name);
+const pageTitle = eventPageTitle(event);
 const pageDescription = eventMetaDescription(event, descriptionPlaintext);
 const absoluteImageUrl = imageThumbnail
   ? toAbsoluteUrl(imageThumbnail, SITE_URL)
