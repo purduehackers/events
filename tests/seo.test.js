@@ -68,9 +68,23 @@ describe("event SEO helpers", () => {
     expect(description.startsWith("Hack Night 7.13 on Friday, January 15, 2027")).toBe(
       true,
     );
-    expect(description).toContain("HIVE (BHEE 270/280)");
+    expect(description).toContain("BHEE 270/280");
+    expect(description).not.toMatch(/\bHIVE\b/i);
     expect(description).not.toContain("\n");
     expect(description.length).toBeLessThanOrEqual(160);
+  });
+
+  test("uses each room once and includes the invitation from the weekly description", () => {
+    const text = "Every Friday night, we run Hack Night: a pop-up makerspace at the HIVE (BHEE 270/280). Bring a project, a friend, or just yourself — we provide space, power, and snacks to hack alongside other builders.";
+    expect(eventMetaDescription(sampleEvent, text)).toBe(
+      "Hack Night 7.13 on Friday, January 15, 2027, 8 PM to 2 AM ET at BHEE 270/280. Bring a project or a friend. We provide space, power, and snacks.",
+    );
+    const custom = { ...sampleEvent, start: "2027-01-16T01:15:00.000Z", end: null };
+    const description = eventMetaDescription(custom, "Try soldering. " + "Workshop ".repeat(25));
+    expect(description).toContain("8:15 PM ET at BHEE 270/280. Try soldering.");
+    expect(description).toEndWith("Workshop…");
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(description).not.toContain("snacks");
   });
 
   test("emits Event JSON-LD with the Purdue Hackers organization URL", () => {
@@ -92,7 +106,7 @@ describe("event SEO helpers", () => {
     expect(jsonLd.url).toBe(
       "https://events.purduehackers.com/events/hack-night/7.13",
     );
-    expect(jsonLd.description).toBe("Weekly Hack Night in the HIVE.");
+    expect(jsonLd.description).toBe("Weekly Hack Night in Brown Family Hall.");
     expect(jsonLd.organizer).toEqual({
       "@type": "Organization",
       "@id": "https://www.purduehackers.com/#organization",
@@ -115,11 +129,26 @@ describe("event SEO helpers", () => {
     expect(jsonLd.isAccessibleForFree).toBe(true);
     expect(jsonLd.location).toMatchObject({
       "@type": "Place",
-      name: "HIVE (BHEE 270/280)",
+      name: "BHEE 270/280",
+      address: { streetAddress: "465 Northwestern Ave", postalCode: "47907" },
     });
     expect(jsonLd.image).toEqual([
       "https://cms.purduehackers.com/api/media/file/poster.png",
     ]);
+  });
+
+  test("preserves earlier venues, room changes and other event types", () => {
+    for (const [location_name, name] of [
+      ["LWSN B151", "LWSN B151"],
+      ["The HIVE (BHEE 270 and 280)", "BHEE 270 and 280"],
+      ["Brown Family Hall, BHEE 280N", "Brown Family Hall, BHEE 280N"],
+    ]) {
+      const event = { ...sampleEvent, location_name };
+      expect(buildEventJsonLd({ event }).location.name).toBe(name);
+      expect(eventMetaDescription(event, "")).toContain(name);
+    }
+    const event = { ...sampleEvent, eventType: "workshop", location_name: "Visiting studio" };
+    expect(buildEventJsonLd({ event }).location.name).toBe("Visiting studio");
   });
 
   test("uses a Luma registration URL for offers when the event has one", () => {
@@ -219,7 +248,8 @@ describe("shared layout links", () => {
 describe("crawler files", () => {
   test("llms.txt uses the current Hack Night location and Discord invite", () => {
     const llms = readFileSync(resolve("public/llms.txt"), "utf8");
-    expect(llms).toContain("HIVE (BHEE 270/280)");
+    expect(llms).toContain("BHEE 270/280");
+    expect(llms).not.toMatch(/\bHIVE\b/i);
     expect(llms).toContain("465 Northwestern Ave, West Lafayette, IN 47907");
     expect(llms).toContain("120+");
     expect(llms).toContain("3,000+");

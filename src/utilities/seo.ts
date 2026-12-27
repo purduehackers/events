@@ -57,21 +57,39 @@ export function eventCanonicalUrl(event: Pick<EventType, "eventType" | "slug">):
   return `${SITE_URL}${eventCanonicalPath(event)}`;
 }
 
+// Use the room from the event itself. Preserve historic and off-campus locations.
+function locationText(event: EventType, text: string): string {
+  if (event.eventType !== "hack-night" || !/\bBHEE\b/i.test(event.location_name ?? "")) {
+    return text;
+  }
+  return text
+    .replace(/\b(?:the\s+)?(?:Purdue\s+)?HIVE\s*\((BHEE[^)]*)\)/gi, "$1")
+    .replace(/\b(?:the\s+)?(?:Purdue\s+)?HIVE\b/gi, "Brown Family Hall");
+}
+
 export function eventMetaDescription(
   event: EventType,
   plaintext?: string | null,
 ): string {
-  const { localizedStart, localizedStartTime, localizedEndTime } =
-    getLocalizedEventTimes(event);
+  const { localizedStart, localizedEnd } = getLocalizedEventTimes(event);
   const dateLabel = format(localizedStart, "EEEE, MMMM d, yyyy");
-  const timeLabel = event.end
-    ? `${localizedStartTime} to ${localizedEndTime} ET`
-    : `${localizedStartTime} ET`;
-  const location = event.location_name ? ` at ${event.location_name}` : "";
+  const time = (date: TZDate) => format(date, date.getMinutes() ? "h:mm a" : "h a");
+  const timeLabel = localizedEnd
+    ? `${time(localizedStart)} to ${time(localizedEnd)} ET`
+    : `${time(localizedStart)} ET`;
+  const location = event.location_name ? ` at ${locationText(event, event.location_name)}` : "";
   const lead = `${event.name} on ${dateLabel}, ${timeLabel}${location}.`;
-  const body = plaintext ? collapseText(plaintext) : "";
-  const combined = body ? `${lead} ${body}` : lead;
-  return truncate(collapseText(combined), META_DESCRIPTION_MAX_CHARS);
+  const body = plaintext ? locationText(event, collapseText(plaintext)) : "";
+  // The standard introduction repeats the title and room already in the lead.
+  const weekly = event.eventType === "hack-night" &&
+    body.startsWith("Every Friday night, we run Hack Night") &&
+    body.includes("Bring a project, a friend") && body.includes("space, power, and snacks");
+  const detail = weekly ? "Bring a project or a friend. We provide space, power, and snacks." : body;
+  const combined = collapseText(`${lead} ${detail}`);
+  if (combined.length <= META_DESCRIPTION_MAX_CHARS) return combined;
+  const excerpt = combined.slice(0, META_DESCRIPTION_MAX_CHARS - 1);
+  const lastSpace = excerpt.lastIndexOf(" ");
+  return (lastSpace > 0 ? excerpt.slice(0, lastSpace) : excerpt).trimEnd() + "…";
 }
 
 export function isVirtualLocation(locationName?: string | null): boolean {
@@ -122,9 +140,9 @@ export function buildEventJsonLd(options: {
   const { event, description, imageUrl } = options;
   const url = eventCanonicalUrl(event);
   const trimmedDescription = description
-    ? truncate(collapseText(description), JSON_LD_DESCRIPTION_MAX_CHARS)
+    ? truncate(locationText(event, collapseText(description)), JSON_LD_DESCRIPTION_MAX_CHARS)
     : undefined;
-  const locationName = event.location_name?.trim() || "";
+  const locationName = locationText(event, event.location_name?.trim() || "");
   const locationUrl = httpUrl(event.location_url);
   const virtual = isVirtualLocation(locationName);
   const physicalName =
@@ -146,7 +164,7 @@ export function buildEventJsonLd(options: {
           ...(locationUrl ? { url: locationUrl } : {}),
           address: {
             "@type": "PostalAddress",
-            ...(physicalName && /\bHIVE\b.*\bBHEE\b/i.test(physicalName)
+            ...(physicalName && /\bBHEE\b/i.test(physicalName)
               ? { streetAddress: "465 Northwestern Ave", postalCode: "47907" }
               : {}),
             addressLocality: "West Lafayette",
