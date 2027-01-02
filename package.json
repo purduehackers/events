@@ -33,7 +33,7 @@
     "ical-generator": "^11.0.0",
     "jpeg-js": "^0.4.4",
     "passkit-generator": "^3.5.8",
-    "pngjs": "^7.0.0",
+    "pngjs": "^8.0.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "sharp": "^0.34.5",
